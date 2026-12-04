@@ -227,6 +227,32 @@
   .lpane.in-side .slist { display:flex; flex-direction:column; flex-wrap:nowrap; overflow:auto; max-height:min(300px, 34vh); padding:6px 8px 10px; gap:4px; }
   .lpane.in-side .sitem { min-width:0; }
 
+  /* вид «Лента»: карточки на всю ширину друг под другом */
+  .grid.feed { grid-template-columns:minmax(0, 1fr); gap:12px; }
+  .grid.feed .tile { display:grid; grid-template-columns:minmax(0, 1fr); }
+  .grid.feed .tile.hascode { grid-template-columns:minmax(0, 1.25fr) minmax(0, 1fr); }
+  .grid.feed .tile > .th { grid-column:1 / -1; }
+  .grid.feed .tile > .tx, .grid.feed .tile > .tcm { grid-column:1; grid-row:2; max-height:380px; }
+  .grid.feed .tile > .tx { overflow:auto; }
+  .grid.feed .tile > .tm { grid-column:2; grid-row:2; max-height:380px; min-height:0; border-radius:0 0 10px 0; }
+  .grid.feed .tcm .CodeMirror-scroll { max-height:380px; }
+  @media (max-width: 800px) {
+    .grid.feed .tile.hascode { grid-template-columns:minmax(0, 1fr); }
+    .grid.feed .tile > .tm { grid-column:1; grid-row:3; border-radius:0 0 10px 10px; max-height:200px; }
+  }
+
+  /* файлы комнаты */
+  .mdrop { border:1.5px dashed var(--line2); border-radius:10px; padding:10px; text-align:center; color:var(--muted); font-size:13px; margin-bottom:8px; }
+  .mdrop.over { border-color:var(--accent); background:var(--accent-soft); color:var(--accent-text); }
+  .mstat { font-size:12px; color:var(--muted); margin-bottom:6px; }
+  .mstat.err { color:var(--danger); background:var(--dangerbg); border-radius:8px; padding:6px 8px; }
+  .mrow { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:8px; background:var(--soft); margin-bottom:5px; font-size:13px; }
+  .mrow .kind { flex:none; font-size:10px; font-weight:700; letter-spacing:.04em; color:var(--accent-text); background:var(--accent-soft); border-radius:5px; padding:2px 5px; }
+  .mrow b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+  .mrow small { flex:none; color:var(--muted); font-size:11px; }
+  .mrow .ibtn { width:26px; height:26px; flex:none; }
+  .mrow.copied { background:var(--okbg); }
+
   /* таблицы SQL */
   .sqlhint { color:var(--muted); font-size:13px; line-height:1.4; }
   .sqlp { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:8px; background:var(--soft); margin-bottom:5px; font-size:13px; }
@@ -297,6 +323,7 @@
     <div class="seg hidden" id="viewSeg">
       <button data-v="tiles" title="Плитки: все ученики сразу"><i data-i="grid"></i><span>Плитки</span></button>
       <button data-v="list" title="Список слева, выбранный ученик крупно"><i data-i="list"></i><span>Список</span></button>
+      <button data-v="feed" title="Лента: все ученики друг под другом, листайте вниз"><i data-i="feed"></i><span>Лента</span></button>
     </div>
     <span class="spacer"></span>
     <span class="meta" id="count">0 из 0 в сети</span>
@@ -372,6 +399,14 @@
     <div class="card">
       <h3><i data-i="trophy"></i>Кто закончил<span class="grow"></span><button class="tb sm" id="lbReset" title="Очистить таблицу, не трогая таймер">Очистить</button></h3>
       <div id="boardList"></div>
+    </div>
+    <div class="card hidden" id="mediaCard">
+      <h3><i data-i="upload"></i>Файлы<span class="grow"></span><button class="tb sm" id="mediaAddBtn"><i data-i="plus"></i><span>Загрузить</span></button></h3>
+      <input type="file" id="mediaFile" class="hidden" multiple accept="image/*,video/mp4,video/webm,audio/*,.mp4,.webm,.mp3,.wav,.ogg,.m4a">
+      <div class="mdrop" id="mediaDrop">Перетащите сюда фото, аудио или короткое видео (до 30 МБ)</div>
+      <div class="mstat hidden" id="mediaStat"></div>
+      <div id="mediaList"></div>
+      <div class="sqlhint hidden" id="mediaHint">Нажмите на значок копирования у файла и вставьте строку в код ученикам (или пусть они возьмут файл в кнопке «Файлы»).</div>
     </div>
     <div class="card hidden" id="sqlCard">
       <h3><i data-i="grid"></i>Таблицы SQL<span class="grow"></span><button class="tb sm" id="sqlAddBtn"><i data-i="plus"></i><span>Добавить</span></button></h3>
@@ -705,9 +740,12 @@
         $('code2').textContent = m.code;
         $('modeSel').value = mode;
         setSqlParts(m.sql);
+        setMedia(m.media);
         applyView();
         sqlActivate();
         renderAll(); updateLock();
+      } else if (m.type === 'media') {
+        setMedia(m.media);
       } else if (m.type === 'sql') {
         setSqlParts(m.sql);
       } else if (m.type === 'sql_error') {
@@ -818,6 +856,7 @@
     body.onclick = () => startTileEdit(s.id, t);
     t.append(h, body);
     if (isCode()) {
+      t.classList.add('hascode');
       const tm = document.createElement('div'); tm.className = 'tm';
       t.append(tm);
     }
@@ -844,7 +883,7 @@
         const first = pv._key === undefined;
         pv._key = key;
         clearTimeout(pv._t);
-        pv._t = setTimeout(() => { pv.srcdoc = LTPreview.buildDoc(f, { scripts: false }); }, first ? 0 : 700);
+        pv._t = setTimeout(() => { LTPreview.show(pv, LTPreview.buildDoc(f, { scripts: false })); }, first ? 0 : 700);
       }
       return;
     }
@@ -897,7 +936,7 @@
 
   let hpanes = null;
   let view = 'tiles';
-  try { view = localStorage.getItem('lt_view') === 'list' ? 'list' : 'tiles'; } catch (e) { /* без хранилища */ }
+  try { const v = localStorage.getItem('lt_view'); view = (v === 'list' || v === 'feed') ? v : 'tiles'; } catch (e) { /* без хранилища */ }
   const isList = () => mode === 'html' || view === 'list';
   const isCode = () => mode === 'python' || mode === 'sql'; // режимы «код + результат»
   const cmMode = () => (mode === 'python' ? 'python' : mode === 'sql' ? 'text/x-sqlite' : null);
@@ -924,6 +963,7 @@
   window.addEventListener('resize', () => { placeList(); });
   function layout() {
     placeList();
+    $('grid').classList.toggle('feed', view === 'feed');
     const list = isList(), tp = mode !== 'html';
     $('grid').classList.toggle('hidden', list);
     $('hview').classList.toggle('hidden', !list || students.size === 0);
@@ -947,6 +987,7 @@
       value: hdocs.html, lineNumbers: true, readOnly: false, lineWrapping: true, tabSize: 2, indentUnit: 2,
       extraKeys: { Tab: (c) => c.execCommand('insertSoftTab'), 'Shift-Tab': (c) => c.execCommand('indentLess') }
     });
+    LT.zoom($('hCode'), { cm: hcm, key: 't-html-code' });
     hcm.on('focus', () => { if (hEditing) $('hFollow').checked = false; });
     Object.keys(hdocs).forEach((k) => hdocs[k].on('change', () => {
       if (applying || !hEditing || !selId) return;
@@ -1117,7 +1158,7 @@
       // allow-scripts без allow-same-origin и без allow-modals: страница ученика
       // не получает доступа к панели учителя и не может открывать окна alert/prompt
       $('hPrev').setAttribute('sandbox', runJs ? 'allow-scripts' : '');
-      $('hPrev').srcdoc = LTPreview.buildDoc(f, { scripts: runJs, console: runJs });
+      LTPreview.show($('hPrev'), LTPreview.buildDoc(f, { scripts: runJs, console: runJs }));
     }, now ? 0 : 700);
   }
 
@@ -1165,6 +1206,10 @@
       value: '', lineWrapping: true, readOnly: !mEditing, indentUnit: 4, tabSize: 4,
       extraKeys: { Tab: (c) => c.execCommand('insertSoftTab'), 'Shift-Tab': (c) => c.execCommand('indentLess') }
     });
+    LT.zoom($('mEd'), { cm: mcm, key: 't-m-code' });
+    LT.zoom($('mTerm'), { key: 't-m-out' });
+    LT.zoomFrame($('mPrev'), 't-m-page');
+    LT.zoomFrame($('hPrev'), 't-html-page');
     mcm.on('change', () => {
       if (applying || !mEditing || !focusId) return;
       queueEdit(focusId, 'text', mcm.getValue());
@@ -1186,7 +1231,7 @@
     tKill(); tShow(false);
     focusId = null; mJs = false; mKey = null;
     if (!$('modal').classList.contains('inline')) $('modal').classList.add('hidden');
-    $('mPrev').srcdoc = '';
+    LTPreview.show($('mPrev'), '');
   }
 
   function renderModalPreview(s) {
@@ -1199,7 +1244,7 @@
     clearTimeout(mTimer);
     mTimer = setTimeout(() => {
       $('mPrev').setAttribute('sandbox', '');
-      $('mPrev').srcdoc = LTPreview.buildDoc(f, { scripts: false });
+      LTPreview.show($('mPrev'), LTPreview.buildDoc(f, { scripts: false }));
     }, first ? 0 : 500);
   }
 
@@ -1252,7 +1297,7 @@
     if (mJs) {
       // allow-scripts без allow-same-origin: страница ученика не получит доступ к панели учителя
       $('mPrev').setAttribute('sandbox', 'allow-scripts allow-modals');
-      $('mPrev').srcdoc = LTPreview.buildDoc(s.files || {}, { scripts: true, console: false });
+      LTPreview.show($('mPrev'), LTPreview.buildDoc(s.files || {}, { scripts: true, console: false }));
     } else {
       mKey = null;
       renderModalPreview(s);
@@ -1349,12 +1394,69 @@
   $('tkClear').onclick = () => { ws.send(JSON.stringify({ type: 'task_clear' })); $('tkText').value = ''; };
 
 
+  // ---------- файлы комнаты: фото, аудио, короткое видео ----------
+  let media = [];
+  const mkind = (t) => (t.startsWith('image/') ? 'ФОТО' : t.startsWith('video/') ? 'ВИДЕО' : 'АУДИО');
+  const fmtSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' МБ' : Math.max(1, Math.round(n / 1024)) + ' КБ');
+  const mUrl = (n) => '/media/' + room.code + '/' + n;
+  // src="имя.mp4" без пути → файл комнаты
+  LTPreview.fix = (h) => h.replace(/(\s(?:src|poster|href)\s*=\s*)(["'])(?:\.\/)?([^"'\/:#?]+)\2/gi, (all, a, q, n) =>
+    media.some((f) => f.name.toLowerCase() === n.toLowerCase()) ? a + q + mUrl(n) + q : all);
+  function mSnippet(f) {
+    const u = mUrl(f.name);
+    if (f.type.startsWith('image/')) return '<img src="' + u + '" alt="" width="320">';
+    if (f.type.startsWith('video/')) return '<video src="' + u + '" controls width="480"></video>';
+    return '<audio src="' + u + '" controls></audio>';
+  }
+  function setMedia(list) { media = list || []; renderMedia(); }
+  function renderMedia() {
+    const box = $('mediaList'); box.textContent = '';
+    media.forEach((f) => {
+      const r = document.createElement('div'); r.className = 'mrow';
+      const k = document.createElement('span'); k.className = 'kind'; k.textContent = mkind(f.type);
+      const n = document.createElement('b'); n.textContent = f.name; n.title = mUrl(f.name);
+      const sz = document.createElement('small'); sz.textContent = fmtSize(f.size);
+      const cp = document.createElement('button'); cp.className = 'ibtn'; cp.title = 'Скопировать строку для вставки в код'; cp.innerHTML = LT.ic('copy');
+      cp.onclick = () => { try { navigator.clipboard.writeText(mSnippet(f)); } catch (e) { /* без буфера */ } r.classList.add('copied'); setTimeout(() => r.classList.remove('copied'), 1000); };
+      const x = document.createElement('button'); x.className = 'ibtn'; x.title = 'Удалить файл'; x.innerHTML = LT.ic('x');
+      x.onclick = () => { if (confirm('Удалить «' + f.name + '»? У учеников файл исчезнет со страницы.')) ws.send(JSON.stringify({ type: 'media_remove', name: f.name })); };
+      r.append(k, n, sz, cp, x); box.appendChild(r);
+    });
+    $('mediaHint').classList.toggle('hidden', !media.length);
+    $('mediaDrop').classList.toggle('hidden', media.length >= 6);
+  }
+  function mStat(t, err) { const e = $('mediaStat'); e.textContent = t || ''; e.classList.toggle('hidden', !t); e.classList.toggle('err', !!err); }
+  async function uploadFiles(files) {
+    for (const f of files) {
+      if (f.size > 30 * 1024 * 1024) { mStat('«' + f.name + '» больше 30 МБ. Сожмите видео или выберите короче.', true); continue; }
+      await new Promise((resolve) => {
+        const x = new XMLHttpRequest();
+        x.open('PUT', '/media/' + room.code + '/' + encodeURIComponent(f.name));
+        x.setRequestHeader('x-teacher-key', room.key);
+        x.upload.onprogress = (e) => { if (e.lengthComputable) mStat('Загрузка «' + f.name + '»: ' + Math.round(e.loaded / e.total * 100) + '%'); };
+        x.onload = () => {
+          let j = {}; try { j = JSON.parse(x.responseText); } catch (e) { /* не JSON */ }
+          if (x.status === 200) mStat('Загружено: ' + j.name); else mStat('«' + f.name + '»: ' + (j.error || 'ошибка загрузки (' + x.status + ')'), true);
+          resolve();
+        };
+        x.onerror = () => { mStat('Нет связи с сервером. Попробуйте ещё раз', true); resolve(); };
+        x.send(f);
+      });
+    }
+  }
+  $('mediaAddBtn').onclick = () => $('mediaFile').click();
+  $('mediaFile').onchange = () => { const fs = [...$('mediaFile').files]; $('mediaFile').value = ''; uploadFiles(fs); };
+  ['dragover', 'dragenter'].forEach((ev) => $('mediaCard').addEventListener(ev, (e) => { e.preventDefault(); $('mediaDrop').classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => $('mediaCard').addEventListener(ev, () => $('mediaDrop').classList.remove('over')));
+  $('mediaCard').addEventListener('drop', (e) => { e.preventDefault(); uploadFiles([...e.dataTransfer.files]); });
+
   // ---------- SQL: таблицы комнаты, добавление CSV / скрипта, запуск у учителя ----------
   const tdb = LTSql.create();      // база учителя: из тех же таблиц, что получают ученики
   let sqlParts = [];
   const SQL_SAMPLE = "CREATE TABLE students (\n  id INTEGER PRIMARY KEY,\n  name TEXT NOT NULL,\n  class TEXT,\n  age INTEGER\n);\nINSERT INTO students VALUES\n  (1, 'Аружан', '10А', 15),\n  (2, 'Бек', '10А', 16),\n  (3, 'Дана', '10Б', 16),\n  (4, 'Ерлан', '10Б', 17);\n\nCREATE TABLE grades (\n  student_id INTEGER,\n  subject TEXT,\n  score INTEGER\n);\nINSERT INTO grades VALUES\n  (1, 'Информатика', 5), (1, 'Математика', 4),\n  (2, 'Информатика', 4), (3, 'Информатика', 5),\n  (4, 'Математика', 3);\n";
   function sqlActivate() {
     $('sqlCard').classList.toggle('hidden', mode !== 'sql');
+    $('mediaCard').classList.toggle('hidden', mode !== 'html');
     if (mode === 'sql') { renderSqlCard(); tdb.sync(sqlParts); }
   }
   function setSqlParts(list) { sqlParts = list || []; renderSqlCard(); if (mode === 'sql') tdb.sync(sqlParts); }

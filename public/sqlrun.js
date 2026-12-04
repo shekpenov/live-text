@@ -63,6 +63,14 @@
       });
       return queue;
     };
+    // содержимое таблицы (первые строки) — для вкладки «Таблицы»
+    inst.peek = function (name, limit) {
+      var p = queue.then(function () {
+        return call({ type: 'peek', name: name, limit: limit || 200 }, 5000).then(function (r) { return r.type === 'peeked' ? r.data : { columns: [], rows: [], total: 0, error: 'Не удалось прочитать таблицу' }; });
+      });
+      queue = p.then(function () { }, function () { });
+      return p;
+    };
     inst.reset = function () { queue = queue.then(rebuild); return queue; };
     inst.exec = function (sql) {
       var p = queue.then(function () {
@@ -137,6 +145,32 @@
     if (res.ms !== undefined && !res.error) box.appendChild(el('div', 'rt-note', res.ms + ' мс'));
   }
 
+  // Таблица данных с заголовками, в подзаголовке — тип столбца (cols — столбцы из схемы)
+  function grid(box, data, cols, onCol) {
+    box.textContent = '';
+    if (data.error) { box.appendChild(el('div', 'rt-err', data.error)); return; }
+    var types = {}; (cols || []).forEach(function (c) { types[c.name] = c; });
+    var wrap = el('div', 'rt-wrap grid-fill'), t = el('table', 'rt'), th = el('thead'), tr = el('tr');
+    data.columns.forEach(function (c) {
+      var h = el('th'), n = el('span', '', c), ty = types[c];
+      if (onCol) { h.style.cursor = 'pointer'; h.title = 'Вставить имя столбца в запрос'; h.onclick = function () { onCol(c); }; }
+      h.appendChild(n);
+      if (ty) h.appendChild(el('small', 'cty', (ty.pk ? 'PK ' : '') + (ty.type || '')));
+      tr.appendChild(h);
+    });
+    th.appendChild(tr); t.appendChild(th);
+    var tb = el('tbody');
+    if (!data.rows.length) { var e0 = el('tr'), td0 = el('td', 'nul', 'Таблица пуста'); td0.colSpan = Math.max(1, data.columns.length); e0.appendChild(td0); tb.appendChild(e0); }
+    data.rows.forEach(function (r, i) {
+      var row = el('tr'), nm = el('td', 'rn', String(i + 1)); row.appendChild(nm);
+      r.forEach(function (v) { row.appendChild(v === null ? el('td', 'nul', 'NULL') : el('td', typeof v === 'number' ? 'num' : '', String(v))); });
+      tb.appendChild(row);
+    });
+    var hr = tr.firstChild; var numTh = el('th', 'rn', '#'); tr.insertBefore(numTh, hr);
+    t.appendChild(tb); wrap.appendChild(t); box.appendChild(wrap);
+    box.appendChild(el('div', 'rt-note', rowsWord(data.total) + (data.total > data.rows.length ? ', показаны первые ' + data.rows.length : '')));
+  }
+
   // ---------- CSV → SQL ----------
   function parseCsv(text, delim) {
     var rows = [], row = [], cur = '', q = false, i = 0, n = text.length, c;
@@ -208,5 +242,5 @@
     return { script: sql, columns: cols, rows: body.slice(0, 8), total: body.length, delim: delim };
   }
 
-  root.LTSql = { create: create, toText: toText, render: render, csvToSql: csvToSql, rowsWord: rowsWord };
+  root.LTSql = { create: create, toText: toText, render: render, grid: grid, csvToSql: csvToSql, rowsWord: rowsWord };
 })(window);

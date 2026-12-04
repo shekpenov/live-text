@@ -57,6 +57,20 @@ self.onmessage = async (e) => {
         try { runScript(p.script); } catch (err) { errors.push({ id: p.id, name: p.name, error: String(err.message || err) }); }
       }
       self.postMessage({ type: 'ready', errors, schema: schema() });
+    } else if (m.type === 'peek') {
+      // содержимое таблицы для вкладки «Таблицы»
+      if (!db) db = new SQL.Database();
+      const q = '"' + String(m.name).replace(/"/g, '""') + '"';
+      let r = { columns: [], rows: [], total: 0 };
+      try {
+        const st = db.prepare('SELECT * FROM ' + q + ' LIMIT ' + (m.limit || 200));
+        r.columns = st.getColumnNames();
+        while (st.step()) r.rows.push(st.get().map(cell));
+        st.free();
+        const c = db.exec('SELECT COUNT(*) FROM ' + q);
+        r.total = c.length ? c[0].values[0][0] : r.rows.length;
+      } catch (err) { r.error = String(err.message || err); }
+      self.postMessage({ type: 'peeked', name: m.name, data: r });
     } else if (m.type === 'exec') {
       if (!db) db = new SQL.Database();
       const t0 = Date.now();

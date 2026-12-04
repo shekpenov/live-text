@@ -134,7 +134,23 @@
     return doc.replace('__OFF__', String(off));
   }
 
-  var api = { buildDoc: buildDoc };
+  // Показ страницы в iframe через /pv.html (без COEP: внешние видео, YouTube и картинки работают)
+  var seq = 0;
+  function show(fr, html) {
+    if (html && api.fix) html = api.fix(html);
+    if (!html) { fr._pvReady = false; fr.removeAttribute('src'); fr.srcdoc = ''; return; }
+    var sb = fr.getAttribute('sandbox');
+    if (sb !== null && sb.indexOf('allow-scripts') < 0) { fr._pvReady = false; fr.onload = null; fr.removeAttribute('src'); fr.srcdoc = html; return; }
+    fr.removeAttribute('srcdoc');
+    var msg = function () { try { fr.contentWindow.postMessage({ lt_zoom: fr._lz || 1, lt_doc: html }, '*'); } catch (e) { /* рамка закрыта */ } };
+    // рамка уже загружена — просто обновляем содержимое, без перезагрузки (нет мерцания)
+    if (fr._pvReady && (fr.getAttribute('src') || '').indexOf('/pv.html') === 0) { msg(); return; }
+    fr._pvReady = false;
+    fr.onload = function () { fr.onload = null; fr._pvReady = true; msg(); }; // один раз: document.close() внутри рамки снова вызывает load
+    fr.src = '/pv.html?' + (++seq);
+  }
+
+  var api = { buildDoc: buildDoc, show: show };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.LTPreview = api;
 })(typeof self !== 'undefined' ? self : this);

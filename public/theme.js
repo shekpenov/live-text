@@ -34,6 +34,58 @@
   var _ac = null;
   function actx() { try { var A = window.AudioContext || window.webkitAudioContext; if (!A) return null; if (!_ac) _ac = new A(); if (_ac.state === 'suspended') _ac.resume(); return _ac; } catch (e) { return null; } }
   ['pointerdown', 'keydown'].forEach(function (ev) { window.addEventListener(ev, function () { actx(); }, { once: true, capture: true }); });
+
+  // ---------- масштаб отдельных окон: Ctrl + колёсико ----------
+  var ZMIN = 0.5, ZMAX = 3;
+  function zget(k) { try { var v = parseFloat(localStorage.getItem('lt_zoom_' + k)); return v >= ZMIN && v <= ZMAX ? v : 1; } catch (e) { return 1; } }
+  function zset(k, v) { try { localStorage.setItem('lt_zoom_' + k, String(v)); } catch (e) { /* без хранилища */ } }
+  var tip = null, tipT = 0;
+  function ztip(el, z) {
+    if (!tip) { tip = document.createElement('div'); tip.style.cssText = 'position:fixed;z-index:9999;padding:4px 10px;border-radius:8px;background:rgba(20,26,40,.88);color:#fff;font:600 13px system-ui,sans-serif;pointer-events:none;transition:opacity .25s'; document.body.appendChild(tip); }
+    var r = el.getBoundingClientRect();
+    tip.textContent = Math.round(z * 100) + '%';
+    tip.style.left = Math.max(8, r.right - 70) + 'px'; tip.style.top = Math.max(8, r.top + 8) + 'px'; tip.style.opacity = '1';
+    clearTimeout(tipT); tipT = setTimeout(function () { tip.style.opacity = '0'; }, 900);
+  }
+  function step(z, dir) { return Math.min(ZMAX, Math.max(ZMIN, Math.round(z * (dir < 0 ? 1.1 : 1 / 1.1) * 100) / 100)); }
+
+  // el — окно; opts.cm — редактор CodeMirror (меняем размер шрифта); opts.key — имя для запоминания
+  // без cm меняется CSS-zoom содержимого (вывод, таблицы)
+  LT.zoom = function (el, opts) {
+    if (!el || el._ltz) return; el._ltz = 1;
+    opts = opts || {};
+    var key = opts.key || el.id, cm = opts.cm, z = zget(key), base = 0, tgt = cm ? cm.getWrapperElement() : el;
+    function apply(show) {
+      if (cm) {
+        if (!base) base = parseFloat(getComputedStyle(tgt).fontSize) || 15;
+        tgt.style.fontSize = (base * z) + 'px'; cm.refresh();
+      } else { el.style.zoom = z === 1 ? '' : z; }
+      if (show) ztip(el, z);
+    }
+    function change(nz) { z = nz; zset(key, z); apply(true); }
+    el.addEventListener('wheel', function (e) {
+      if (!e.ctrlKey) return;
+      e.preventDefault(); change(step(z, e.deltaY));
+    }, { passive: false });
+    el.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.key === '0') { e.preventDefault(); change(1); }
+    });
+    if (z !== 1) setTimeout(function () { apply(false); }, 0);
+  };
+
+  // iframe с результатом: колёсико внутри рамки приходит сообщением из /pv.html
+  LT.zoomFrame = function (fr, key) {
+    if (!fr || fr._ltz) return; fr._ltz = 1;
+    key = key || fr.id; fr._lz = zget(key);
+    function send() { try { fr.contentWindow.postMessage({ lt_zoom: fr._lz }, '*'); } catch (e) { /* рамка ещё не готова */ } }
+    function change(nz) { fr._lz = nz; zset(key, nz); send(); ztip(fr, nz); }
+    fr.addEventListener('wheel', function (e) { if (e.ctrlKey) { e.preventDefault(); change(step(fr._lz, e.deltaY)); } }, { passive: false });
+    window.addEventListener('message', function (e) {
+      if (e.source !== fr.contentWindow || !e.data) return;
+      if (typeof e.data.lt_zw === 'number') change(e.data.lt_zw === 0 ? 1 : step(fr._lz, e.data.lt_zw));
+    });
+  };
+
   LT.chime = function () {
     var c = actx(); if (!c) return;
     [0, 0.28, 0.56].forEach(function (d, i) {

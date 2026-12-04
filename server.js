@@ -16,6 +16,15 @@ const MODES = ['text', 'python', 'html', 'sql'];
 const MAX_SQL_PART = 600000;    // максимум символов в скрипте одной таблицы
 const MAX_SQL_TOTAL = 2000000;  // максимум символов во всех таблицах комнаты
 const MAX_SQL_PARTS = 40;
+// Файлы комнаты (фото, аудио, короткое видео) — хранятся в памяти сервера, пока жива комната
+const MAX_MEDIA_FILE = 30 * 1024 * 1024;   // максимум на один файл
+const MAX_MEDIA_TOTAL = 120 * 1024 * 1024; // максимум на всю комнату
+const MAX_MEDIA_COUNT = 25;
+const MEDIA_TYPES = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
+  mp4: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', m4v: 'video/mp4',
+  mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', aac: 'audio/aac', opus: 'audio/ogg',
+};
 const MAX_TASK = 4000;                 // максимум символов в тексте задания
 const REACTIONS = ['👍', '👏', '❤️', '😂', '😮', '🤔', '🔥', '🎉'];
 // Реакции: можно слать свободно, но не больше REACTION_BURST за REACTION_WINDOW_MS; при превышении — пауза REACTION_COOLDOWN_MS
@@ -31,6 +40,12 @@ app.use(compression());
 // Эти заголовки нужны, чтобы input() в Python работал как в терминале
 // (включают SharedArrayBuffer в браузере ученика).
 app.use((req, res, next) => {
+  if (req.path === '/pv.html') {
+    // рамка предпросмотра: без COEP, чтобы внутри работали YouTube и другие внешние ресурсы
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
+    return next();
+  }
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
   next();
@@ -40,6 +55,76 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.get('/teacher', (req, res) =>
   res.sendFile(path.join(__dirname, 'public', 'teacher.html'))
 );
+
+// ---------- файлы комнаты ----------
+const CYR = { а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'c',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya',ә:'a',ғ:'g',қ:'k',ң:'n',ө:'o',ұ:'u',ү:'u',һ:'h',і:'i' };
+// Безопасное имя для адреса: латиница, цифры, точка, дефис, подчёркивание
+function mediaName(raw) {
+  let n = String(raw || '').normalize('NFC').toLowerCase().split('').map((c) => (c in CYR ? CYR[c] : c)).join('');
+  n = n.replace(/[^a-z0-9._-]+/g, '_').replace(/^[._-]+/, '').replace(/_+/g, '_');
+  const dot = n.lastIndexOf('.');
+  const ext = dot > 0 ? n.slice(dot + 1) : '';
+  let base = (dot > 0 ? n.slice(0, dot) : n).replace(/\./g, '_').slice(0, 40) || 'file';
+  return { name: base + (ext ? '.' + ext : ''), ext };
+}
+function mediaList(room) {
+  return [...room.media.entries()].map(([name, f]) => ({ name, type: f.type, size: f.buf.length }));
+}
+function pushMedia(room) {
+  const m = { type: 'media', media: mediaList(room) };
+  toTeachers(room, m);
+  for (const st of room.students.values()) if (st.ws) send(st.ws, m);
+}
+
+app.put('/media/:code/:name', express.raw({ limit: MAX_MEDIA_FILE + 1024, type: () => true }), (req, res) => {
+  const room = rooms.get(String(req.params.code));
+  if (!room || req.get('x-teacher-key') !== room.teacherKey) return res.status(403).json({ error: 'Нет доступа' });
+  const { name, ext } = mediaName(req.params.name);
+  const type = MEDIA_TYPES[ext];
+  if (!type) return res.status(415).json({ error: 'Такой тип файла не поддерживается. Можно: jpg, png, gif, webp, svg, mp4, webm, mp3, wav, ogg, m4a' });
+  const buf = req.body;
+  if (!Buffer.isBuffer(buf) || !buf.length) return res.status(400).json({ error: 'Файл пустой' });
+  const old = room.media.get(name);
+  const total = [...room.media.values()].reduce((n, f) => n + f.buf.length, 0) - (old ? old.buf.length : 0);
+  if (!old && room.media.size >= MAX_MEDIA_COUNT) return res.status(413).json({ error: 'В комнате уже ' + MAX_MEDIA_COUNT + ' файлов. Удалите ненужные' });
+  if (total + buf.length > MAX_MEDIA_TOTAL) return res.status(413).json({ error: 'Не хватает места в комнате (всего ' + (MAX_MEDIA_TOTAL >> 20) + ' МБ). Удалите ненужные файлы' });
+  room.media.set(name, { type, buf, ts: Date.now() });
+  room.touched = Date.now();
+  pushMedia(room);
+  res.json({ name, type, size: buf.length });
+});
+
+app.get('/media/:code/:name', (req, res) => {
+  const room = rooms.get(String(req.params.code));
+  const f = room && room.media.get(req.params.name);
+  if (!f) return res.status(404).type('text/plain').send('Файл не найден (комната закрыта или файл удалён)');
+  const size = f.buf.length;
+  res.setHeader('Content-Type', f.type);
+  res.setHeader('Accept-Ranges', 'bytes');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  // страница учителя и ученика изолирована заголовками COEP, поэтому файл должен разрешить встраивание
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  if (f.type === 'image/svg+xml') res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; style-src 'unsafe-inline'");
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.get('range') || '');
+  if (m && (m[1] || m[2])) {
+    let start = m[1] ? parseInt(m[1], 10) : Math.max(0, size - parseInt(m[2], 10));
+    let end = m[1] && m[2] ? Math.min(parseInt(m[2], 10), size - 1) : size - 1;
+    if (start >= size || start > end) { res.status(416).setHeader('Content-Range', 'bytes */' + size); return res.end(); }
+    res.status(206);
+    res.setHeader('Content-Range', 'bytes ' + start + '-' + end + '/' + size);
+    res.setHeader('Content-Length', end - start + 1);
+    return res.end(f.buf.subarray(start, end + 1));
+  }
+  res.setHeader('Content-Length', size);
+  res.end(f.buf);
+});
+
+// ошибки (например, файл больше лимита) — понятным JSON, а не HTML-страницей
+app.use((err, req, res, next) => {
+  if (err && err.type === 'entity.too.large') return res.status(413).json({ error: 'Файл больше ' + (MAX_MEDIA_FILE >> 20) + ' МБ. Сожмите видео или выберите короче' });
+  next(err);
+});
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });
@@ -139,6 +224,7 @@ function teacherReady(room) {
     timer: timerMsg(room),
     task: room.task,
     sql: room.sql,
+    media: mediaList(room),
   };
 }
 
@@ -168,6 +254,7 @@ wss.on('connection', (ws) => {
         touched: Date.now(),
         timer: newTimer(0),
         task: { text: '', ts: 0 },
+        media: new Map(), // файлы комнаты: name -> {type, buf}
         sql: [], // таблицы комнаты: [{id, name, script}] — у каждого ученика из них собирается своя база SQLite
       };
       rooms.set(room.code, room);
@@ -204,6 +291,10 @@ wss.on('connection', (ws) => {
         for (const s of room.students.values()) {
           if (s.ws) send(s.ws, { type: 'mode', mode });
         }
+      } else if (msg.type === 'media_remove') {
+        if (room.media.delete(String(msg.name))) pushMedia(room);
+      } else if (msg.type === 'media_clear') {
+        room.media.clear(); pushMedia(room);
       } else if (msg.type === 'sql_add') {
         const name = String(msg.name || '').replace(/[^\p{L}\p{N}_ .\-]/gu, '').trim().slice(0, 60) || 'таблица';
         const script = String(msg.script || '');
@@ -359,7 +450,7 @@ wss.on('connection', (ws) => {
       ws.room = room;
       ws.studentId = id;
       room.touched = Date.now();
-      send(ws, { type: 'student_ready', id, text: s.text, files: s.files, output: s.output, mode: room.mode, locked: room.locked, hand: !!s.hand, board: boardOf(room), timer: timerMsg(room), task: room.task, sql: room.sql });
+      send(ws, { type: 'student_ready', id, text: s.text, files: s.files, output: s.output, mode: room.mode, locked: room.locked, hand: !!s.hand, board: boardOf(room), timer: timerMsg(room), task: room.task, sql: room.sql, media: mediaList(room) });
       toTeachers(room, { type: 'student', student: publicStudent(id, s) });
       if (s.doneAt) pushBoard(room);
       return;

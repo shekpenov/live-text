@@ -111,12 +111,32 @@
   #termIn { background:transparent; border:0; outline:0; color:#9fe3a1; font:inherit; width:70%; min-width:60px; padding:0; caret-color:#fff; }
   .pane { min-width:0; }
 
+  /* Файлы от учителя */
+  #panePv { position:relative; }
+  #mediaBtn em { font-style:normal; font-size:11px; background:var(--accent); color:#fff; border-radius:9px; padding:0 6px; margin-left:4px; }
+  .mediapop { position:absolute; top:40px; right:8px; left:8px; max-width:420px; margin-left:auto; z-index:20; background:var(--card); border:1.5px solid var(--line); border-radius:12px; box-shadow:var(--shadow); padding:8px; max-height:60%; overflow:auto; }
+  .mediapop .mnone { color:var(--muted); font-size:13px; padding:8px; }
+  .mediapop .mrow { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:8px; background:var(--soft); margin-bottom:5px; font-size:13px; }
+  .mediapop .kind { flex:none; font-size:10px; font-weight:700; letter-spacing:.04em; color:var(--accent-text); background:var(--accent-soft); border-radius:5px; padding:2px 5px; }
+  .mediapop b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+  .mediapop button { border:0; border-radius:7px; padding:5px 10px; background:var(--accent); color:#fff; font-size:12px; font-weight:600; cursor:pointer; flex:none; }
+
   /* Режим SQL */
   #sqlRunBtn { background:var(--ok); }
   #sqlResetBtn, #sqlClrBtn { background:var(--soft2); color:var(--text); }
   #sqlEditorHost { flex:1; min-height:0; border:1.5px solid var(--line); border-radius:10px; overflow:hidden; }
   #sqlEditorHost .CodeMirror { height:100%; font-size:15px; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
   .schema { flex:1; min-height:0; overflow:auto; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:8px; font-size:13px; }
+  .schema { display:flex; flex-direction:column; gap:8px; }
+  .tbltabs { display:flex; gap:5px; overflow-x:auto; flex:none; padding-bottom:2px; }
+  .tbltab { flex:none; border:0; border-radius:8px; padding:6px 11px; background:var(--soft2); color:var(--text); font:600 13px/1.2 ui-monospace, Consolas, monospace; cursor:pointer; display:flex; gap:7px; align-items:center; }
+  .tbltab em { font-style:normal; font-weight:400; font-size:11px; color:var(--muted); }
+  .tbltab.active { background:var(--accent); color:#fff; }
+  .tbltab.active em { color:rgba(255,255,255,.8); }
+  .tbldata { flex:1; min-height:0; display:flex; flex-direction:column; }
+  .tbldata .rt-wrap { flex:1; min-height:0; margin-bottom:4px; }
+  table.rt th small.cty { display:block; font-weight:400; color:var(--muted); font-size:10px; margin-top:1px; }
+  table.rt td.rn, table.rt th.rn { color:var(--muted); text-align:right; width:1%; background:var(--soft); }
   .schema .tbl { margin-bottom:6px; }
   .schema .tn { display:flex; align-items:center; gap:6px; width:100%; border:0; background:var(--soft2); color:var(--text); border-radius:7px; padding:6px 8px; font:600 13px/1.2 ui-monospace, Consolas, monospace; cursor:pointer; text-align:left; }
   .schema .tn span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; min-width:0; }
@@ -284,8 +304,10 @@
           <div class="pt prow" id="pvHead">
             <span>Страница</span><span class="grow"></span>
             <label><input type="checkbox" id="autoRun" checked> автообновление</label>
+            <button class="mini" id="mediaBtn" title="Файлы от учителя: фото, аудио, видео"><i data-i="upload"></i><span>Файлы</span><em id="mediaCnt" class="hidden"></em></button>
             <button class="mini" id="htmlRun"><i data-i="reset"></i><span>Обновить</span></button>
           </div>
+          <div class="mediapop hidden" id="mediaPop"></div>
           <iframe id="preview" class="preview" sandbox="allow-scripts allow-modals" title="Страница"></iframe>
           <div id="conBox" class="con hidden">
             <div class="conh"><span>Консоль</span><button class="mini" id="conClr">очистить</button></div>
@@ -378,6 +400,11 @@
   // редактор для режима «Текст» (в CodeMirror, чтобы можно было выделять правки учителя)
   const tcm = CodeMirror($('textHost'), { value: '', lineWrapping: true, placeholder: 'Пишите здесь...', spellcheck: true });
   tcm.getInputField().setAttribute('spellcheck', 'false');
+  LT.zoom($('textHost'), { cm: tcm, key: 'text' });
+  LT.zoom($('term'), { key: 'py-out' });
+  LT.zoom($('sqlRes'), { key: 'sql-res' });
+  LT.zoom($('schemaBox'), { key: 'sql-schema' });
+  LT.zoomFrame($('preview'), 'html-page');
   tcm.on('change', () => { if (!silent) scheduleSend(); });
 
   function applyLock(l) {
@@ -446,6 +473,7 @@
         'Cmd-Enter': () => runCode()
       }
     });
+    LT.zoom($('editorHost'), { cm, key: 'py-code' });
     cm.on('change', () => { if (!silent) scheduleSend(); });
   }
 
@@ -643,6 +671,7 @@
         'Cmd-Enter': () => renderPreview()
       }
     });
+    LT.zoom($('htmlEditorHost'), { cm: hcm, key: 'html-code' });
     Object.keys(hdocs).forEach((k) => hdocs[k].on('change', onFilesChange));
     hcm.setOption('readOnly', locked ? 'nocursor' : false);
   }
@@ -682,7 +711,7 @@
 
   function renderPreview() {
     clearConsole();
-    $('preview').srcdoc = LTPreview.buildDoc(readFiles(), { scripts: true, console: true });
+    LTPreview.show($('preview'), LTPreview.buildDoc(readFiles(), { scripts: true, console: true }));
   }
   function schedulePreview() {
     if (!$('autoRun').checked) return;
@@ -767,6 +796,39 @@
     showTBanner(true);
   }
 
+  // ---------- файлы от учителя ----------
+  let media = [];
+  const mkind = (t) => (t.startsWith('image/') ? 'ФОТО' : t.startsWith('video/') ? 'ВИДЕО' : 'АУДИО');
+  // src="имя.mp4" без пути → файл комнаты
+  LTPreview.fix = (h) => h.replace(/(\s(?:src|poster|href)\s*=\s*)(["'])(?:\.\/)?([^"'\/:#?]+)\2/gi, (all, a, q, n) =>
+    media.some((f) => f.name.toLowerCase() === n.toLowerCase()) ? a + q + '/media/' + state.code + '/' + n + q : all);
+  function mSnippet(f) {
+    const u = '/media/' + state.code + '/' + f.name;
+    if (f.type.startsWith('image/')) return '<img src="' + u + '" alt="" width="320">';
+    if (f.type.startsWith('video/')) return '<video src="' + u + '" controls width="480"></video>';
+    return '<audio src="' + u + '" controls></audio>';
+  }
+  function renderMedia() {
+    const pop = $('mediaPop'); pop.textContent = '';
+    $('mediaCnt').textContent = media.length; $('mediaCnt').classList.toggle('hidden', !media.length);
+    if (!media.length) { const d = document.createElement('div'); d.className = 'mnone'; d.textContent = 'Учитель пока не загрузил файлов.'; pop.appendChild(d); return; }
+    media.forEach((f) => {
+      const r = document.createElement('div'); r.className = 'mrow';
+      const k = document.createElement('span'); k.className = 'kind'; k.textContent = mkind(f.type);
+      const n = document.createElement('b'); n.textContent = f.name; n.title = f.name;
+      const b = document.createElement('button'); b.textContent = 'Вставить'; b.title = 'Вставить в HTML-код в место курсора';
+      b.onclick = () => {
+        if (locked || !hcm) return;
+        document.querySelector('.tab[data-tab="html"]').click();
+        hcm.focus(); hcm.replaceSelection(mSnippet(f) + '\n');
+        pop.classList.add('hidden');
+      };
+      r.append(k, n, b); pop.appendChild(r);
+    });
+  }
+  $('mediaBtn').onclick = (e) => { e.stopPropagation(); $('mediaPop').classList.toggle('hidden'); };
+  document.addEventListener('click', (e) => { if (!e.target.closest('#mediaPop')) $('mediaPop').classList.add('hidden'); });
+
   // ---------- SQL (SQLite в воркере) ----------
   const sqlDb = LTSql.create();
   let sqlParts = [], sqlBusy = false, sqlReady = false, sqlText = '';
@@ -776,33 +838,36 @@
       value: tcm.getValue(), mode: 'text/x-sqlite', lineNumbers: true, indentUnit: 2, matchBrackets: true, autoCloseBrackets: true,
       extraKeys: { 'Ctrl-Enter': () => runSql(), 'Cmd-Enter': () => runSql(), Tab: (c) => c.execCommand('insertSoftTab'), 'Shift-Tab': (c) => c.execCommand('indentLess') }
     });
+    LT.zoom($('sqlEditorHost'), { cm: scm, key: 'sql-code' });
     scm.on('change', () => { if (!silent) scheduleSend(); });
     scm.setOption('readOnly', locked ? 'nocursor' : false);
   }
   function sqlStatus(t) { $('sqlStatus').textContent = t; }
+  let selTbl = null, lastSchema = [];
+  const idOk = (n) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(n) ? n : '"' + String(n).replace(/"/g, '""') + '"');
+  function putSql(t) { if (!scm || locked) return; scm.replaceSelection(t); scm.focus(); }
+  // Вкладка «Таблицы»: сверху имена таблиц, ниже выбранная таблица с данными
   function renderSchema(schema, errors) {
+    lastSchema = schema || [];
     const box = $('schemaBox');
     box.textContent = '';
     (errors || []).forEach((e) => { const d = document.createElement('div'); d.className = 'serr'; d.textContent = 'Таблица «' + (e.name || '?') + '»: ' + e.error; box.appendChild(d); });
-    if (!schema.length) { const d = document.createElement('div'); d.className = 'none'; d.textContent = 'Таблиц пока нет. Создайте свою командой CREATE TABLE или дождитесь таблиц от учителя.'; box.appendChild(d); return; }
-    const put = (t) => { if (!scm || locked) return; scm.replaceSelection(t); scm.focus(); };
-    schema.forEach((t) => {
-      const wrap = document.createElement('div'); wrap.className = 'tbl';
-      const b = document.createElement('button'); b.className = 'tn'; b.title = 'Вставить имя в запрос';
-      const nm = document.createElement('span'); nm.textContent = t.name; b.appendChild(nm);
-      const em = document.createElement('em'); em.textContent = (t.type === 'view' ? 'вид' : '') + (t.count !== null && t.count !== undefined ? ' ' + t.count : ''); b.appendChild(em);
-      b.onclick = () => put(/^[A-Za-z_][A-Za-z0-9_]*$/.test(t.name) ? t.name : '"' + t.name + '"');
-      wrap.appendChild(b);
-      t.cols.forEach((c) => {
-        const r = document.createElement('div'); r.className = 'cl'; r.title = 'Вставить имя столбца';
-        const n = document.createElement('b'); n.textContent = c.name; if (c.pk) { n.className = 'pk'; n.title = 'первичный ключ'; }
-        const ty = document.createElement('i'); ty.textContent = (c.pk ? 'PK ' : '') + c.type;
-        r.appendChild(n); r.appendChild(ty);
-        r.onclick = () => put(/^[A-Za-z_][A-Za-z0-9_]*$/.test(c.name) ? c.name : '"' + c.name + '"');
-        wrap.appendChild(r);
-      });
-      box.appendChild(wrap);
+    if (!lastSchema.length) { selTbl = null; const d = document.createElement('div'); d.className = 'none'; d.textContent = 'Таблиц пока нет. Создайте свою командой CREATE TABLE или дождитесь таблиц от учителя.'; box.appendChild(d); return; }
+    if (!lastSchema.some((t) => t.name === selTbl)) selTbl = lastSchema[0].name;
+    const tabs = document.createElement('div'); tabs.className = 'tbltabs';
+    lastSchema.forEach((t) => {
+      const b = document.createElement('button'); b.className = 'tbltab' + (t.name === selTbl ? ' active' : '');
+      b.title = t.type === 'view' ? 'Представление' : 'Показать данные таблицы';
+      b.appendChild(document.createTextNode(t.name));
+      if (t.count !== null && t.count !== undefined) { const c = document.createElement('em'); c.textContent = t.count; b.appendChild(c); }
+      b.onclick = () => { selTbl = t.name; renderSchema(lastSchema, errors); };
+      b.ondblclick = () => putSql(idOk(t.name));
+      tabs.appendChild(b);
     });
+    box.appendChild(tabs);
+    const data = document.createElement('div'); data.className = 'tbldata'; box.appendChild(data);
+    const cur = lastSchema.find((t) => t.name === selTbl), want = selTbl;
+    sqlDb.peek(want).then((d) => { if (selTbl === want && data.isConnected) LTSql.grid(data, d, cur ? cur.cols : [], (c) => putSql(idOk(c))); });
   }
   sqlDb.onSchema = (sc) => renderSchema(sc, sqlDb.errors);
   sqlDb.onError = (errs) => renderSchema(sqlDb.schema, errs);
@@ -948,7 +1013,7 @@
     { id: 'code', el: $('paneCode'), title: 'Код', slot: $('paneCode').querySelector('.pt') },
     { id: 'out', el: $('paneOut'), title: 'Вывод', slot: $('paneOut').querySelector('.pt') }] });
   LT.panes($('splitSql'), { key: 'stu-sql', restore: $('restSql'), onChange: refreshEditors,
-    template: (vis) => vis.map((id) => (id === 'schema' ? '210px' : 'minmax(0, 1fr)')).join(' '), panes: [
+    template: (vis) => vis.map(() => 'minmax(0, 1fr)').join(' '), panes: [
     { id: 'schema', el: $('paneSchema'), title: 'Таблицы', slot: $('paneSchema').querySelector('.pt') },
     { id: 'code', el: $('paneSqlCode'), title: 'Запрос', slot: $('paneSqlCode').querySelector('.pt') },
     { id: 'out', el: $('paneSqlOut'), title: 'Результат', slot: $('paneSqlOut').querySelector('.pt') }] });
@@ -966,6 +1031,7 @@
       const m = JSON.parse(e.data);
       if (m.type === 'student_ready') {
         sqlParts = m.sql || [];
+        media = m.media || []; renderMedia(); try { renderPreview(); } catch (e) {}
         state.id = m.id;
         localStorage.setItem('lt_student', JSON.stringify(state));
         joined = true;
@@ -995,6 +1061,8 @@
         sendOutput();
       } else if (m.type === 'mode') {
         setMode(m.mode);
+      } else if (m.type === 'media') {
+        media = m.media || []; renderMedia(); try { renderPreview(); } catch (e) {}
       } else if (m.type === 'sql') {
         sqlParts = m.sql || [];
         if (mode === 'sql') sqlEnsure().then(() => sqlStatus('Учитель обновил таблицы'));

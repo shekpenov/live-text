@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><script>
+var Z=1;
+function hook(){addEventListener("message",onMsg);addEventListener("wheel",function(e){if(e.ctrlKey){e.preventDefault();parent.postMessage({lt_zw:e.deltaY},"*")}},{passive:false});
+addEventListener("keydown",function(e){if((e.ctrlKey||e.metaKey)&&e.key==="0"){e.preventDefault();parent.postMessage({lt_zw:0},"*")}})}
+function zoom(){try{document.documentElement.style.zoom=Z===1?"":Z}catch(e){}}
+function onMsg(e){if(e.source!==parent||!e.data)return;
+if(typeof e.data.lt_zoom==="number"){Z=e.data.lt_zoom;zoom()}
+if(typeof e.data.lt_doc==="string"){document.open();document.write(e.data.lt_doc);document.close();hook();zoom()}}
+addEventListener("message",onMsg);
+</script>
