@@ -6,6 +6,9 @@
   --accent:#3b6cf6; --accent-text:#2d4fc7; --danger:#d93b3b; --ok:#2fb36b; --warn:#e09a1a;
   --warnbg:#fff0cf; --warnfg:#8a5a00; --okbg:#e3f6ec; --okfg:#17794a; --dangerbg:#fde4e4;
   --hl:#ffe27a; --shadow:0 2px 12px rgba(20,30,60,.09); --overlay:rgba(15,20,35,.55);
+  /* окна вывода программ: светлые в светлой теме, тёмные в тёмной */
+  --term-bg:#f1f4fa; --term-fg:#1c2333; --term-err:#c62828; --term-usr:#17794a; --term-bd:#d5dae6;
+  --term-bg2:#e8edf7; --term-fg2:#26324f; --term-lab:#62708f;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -14,6 +17,8 @@
   --accent:#5b86ff; --accent-text:#8fb0ff; --danger:#f0605f; --ok:#3cc47c; --warn:#e8a935;
   --warnbg:#3a2f14; --warnfg:#f2c978; --okbg:#143a2b; --okfg:#6fdca4; --dangerbg:#40212a;
   --hl:#6a5714; --shadow:0 2px 14px rgba(0,0,0,.4); --overlay:rgba(0,0,0,.65);
+  --term-bg:#12161f; --term-fg:#e6e9f2; --term-err:#ff8a8a; --term-usr:#9fe3a1; --term-bd:#1f2636;
+  --term-bg2:#171d2b; --term-fg2:#cfe3ff; --term-lab:#7f93c0;
 }
 
 /* иконки */
@@ -55,8 +60,10 @@ button > span { min-width:0; }
 .restorebar.hidden { display:none; }
 @media (max-width: 800px) {
   .pc-grip { display:none; }
-  .pc-b .ic { transform:rotate(90deg); }
+  .pc-mv .ic { transform:rotate(90deg); }
+  .pc-o { display:none; }
 }
+.o-rows .pc-mv .ic { transform:rotate(90deg); }
 
 /* реакции */
 #rxLayer { position:fixed; left:14px; bottom:14px; width:220px; height:0; z-index:60; pointer-events:none; }

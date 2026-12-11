@@ -7,6 +7,7 @@ const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
 const MAX_TEXT = 20000;       // максимум символов в коде/ответе ученика
+const MAX_TXT = 100000;       // максимум символов в файлах input.txt и output.txt (Python)
 const MAX_OUT = 20000;        // максимум символов вывода программы
 const MAX_NAME = 40;
 const MAX_STUDENTS = 200;
@@ -20,6 +21,11 @@ const MAX_SQL_PARTS = 40;
 const MAX_MEDIA_FILE = 30 * 1024 * 1024;   // максимум на один файл
 const MAX_MEDIA_TOTAL = 120 * 1024 * 1024; // максимум на всю комнату
 const MAX_MEDIA_COUNT = 25;
+// Общий лимит файлов всех комнат: файлы лежат в оперативной памяти, а на Render её мало (512 МБ на тарифе Free/Starter)
+const MAX_MEDIA_SERVER = Number(process.env.MAX_MEDIA_MB || 150) * 1024 * 1024;
+const MAX_ROOMS = Number(process.env.MAX_ROOMS || 300); // защита памяти и от бесконечного подбора кода комнаты
+const MAX_WS_MESSAGE = 4 * 1024 * 1024; // самое большое честное сообщение — SQL-скрипт ~600 тыс. символов (до ~1,2 МБ)
+const WS_PING_MS = 30 * 1000;           // пинг соединений, чтобы прокси и роутеры не рвали «тихие» WebSocket
 const MEDIA_TYPES = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
   mp4: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', m4v: 'video/mp4',
@@ -51,6 +57,9 @@ app.use((req, res, next) => {
   next();
 });
 
+// Тяжёлые библиотеки (Pyodide ~13 МБ, sql.js, CodeMirror) меняются редко — браузер держит их неделю, не спрашивая сервер.
+// Если обновите файлы в public/vendor, ученикам может понадобиться Ctrl+F5.
+app.use('/vendor', express.static(path.join(__dirname, 'public', 'vendor'), { maxAge: '7d' }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/teacher', (req, res) =>
   res.sendFile(path.join(__dirname, 'public', 'teacher.html'))
@@ -88,6 +97,9 @@ app.put('/media/:code/:name', express.raw({ limit: MAX_MEDIA_FILE + 1024, type: 
   const total = [...room.media.values()].reduce((n, f) => n + f.buf.length, 0) - (old ? old.buf.length : 0);
   if (!old && room.media.size >= MAX_MEDIA_COUNT) return res.status(413).json({ error: 'В комнате уже ' + MAX_MEDIA_COUNT + ' файлов. Удалите ненужные' });
   if (total + buf.length > MAX_MEDIA_TOTAL) return res.status(413).json({ error: 'Не хватает места в комнате (всего ' + (MAX_MEDIA_TOTAL >> 20) + ' МБ). Удалите ненужные файлы' });
+  let serverTotal = 0;
+  for (const r of rooms.values()) for (const f of r.media.values()) serverTotal += f.buf.length;
+  if (serverTotal - (old ? old.buf.length : 0) + buf.length > MAX_MEDIA_SERVER) return res.status(507).json({ error: 'На сервере закончилось место для файлов (общий лимит всех комнат). Удалите ненужные файлы или попробуйте позже' });
   room.media.set(name, { type, buf, ts: Date.now() });
   room.touched = Date.now();
   pushMedia(room);
@@ -127,19 +139,45 @@ app.use((err, req, res, next) => {
 });
 
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server });
+// maxPayload: по умолчанию ws принимает до 100 МБ за сообщение — одно такое сообщение может уронить сервер по памяти
+const wss = new WebSocketServer({ server, maxPayload: MAX_WS_MESSAGE });
+
+// Пинг: держит соединение живым через прокси Render и школьные роутеры, а «мёртвые» соединения закрывает
+const wsHeartbeat = setInterval(() => {
+  for (const client of wss.clients) {
+    if (client.isAlive === false) { client.terminate(); continue; }
+    client.isAlive = false;
+    try { client.ping(); } catch { /* соединение уже закрывается */ }
+  }
+}, WS_PING_MS);
+wss.on('close', () => clearInterval(wsHeartbeat));
 
 // rooms: code -> { code, teacherKey, mode, locked, students: Map, teachers: Set<ws>, touched }
 const rooms = new Map();
 let rxSeq = 0;
 let sqlSeq = 0;
 
+// Освободить место: удалить самую давнюю комнату, где нет ни учителя, ни учеников в сети
+function evictIdleRoom() {
+  let oldest = null;
+  for (const room of rooms.values()) {
+    if (room.teachers.size) continue;
+    if ([...room.students.values()].some((s) => s.ws)) continue;
+    if (!oldest || room.touched < oldest.touched) oldest = room;
+  }
+  if (oldest) rooms.delete(oldest.code);
+  return !!oldest;
+}
+
+// Код комнаты из 4 цифр; null — если свободного нет (комнат не больше MAX_ROOMS, так что цикл конечен)
 function newCode() {
-  let code;
-  do {
-    code = String(Math.floor(1000 + Math.random() * 9000));
-  } while (rooms.has(code));
-  return code;
+  if (rooms.size >= MAX_ROOMS && !evictIdleRoom()) return null;
+  for (let i = 0; i < 1000; i++) {
+    const code = String(Math.floor(1000 + Math.random() * 9000));
+    if (!rooms.has(code)) return code;
+  }
+  for (let n = 1000; n <= 9999; n++) if (!rooms.has(String(n))) return String(n);
+  return null;
 }
 
 function send(ws, obj) {
@@ -151,7 +189,7 @@ function toTeachers(room, obj) {
 }
 
 function publicStudent(id, s) {
-  return { id, name: s.name, text: s.text, files: s.files, output: s.output, state: s.state, online: s.online, ts: s.ts, hand: !!s.hand, handAt: s.handAt || 0 };
+  return { id, name: s.name, text: s.text, files: s.files, output: s.output, tin: s.tin || '', tout: s.tout || '', state: s.state, online: s.online, ts: s.ts, hand: !!s.hand, handAt: s.handAt || 0 };
 }
 
 // Таймер комнаты — конечный автомат. state: idle (не запущен) → running ⇄ paused → finished (время вышло).
@@ -232,8 +270,12 @@ wss.on('connection', (ws) => {
   ws.role = null;
   ws.room = null;
   ws.studentId = null;
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
+  ws.on('error', () => { /* например, сообщение больше maxPayload — ws само закроет соединение */ });
 
   ws.on('message', (raw) => {
+    ws.isAlive = true;
     let msg;
     try {
       msg = JSON.parse(raw);
@@ -244,8 +286,13 @@ wss.on('connection', (ws) => {
 
     // ---------- Учитель ----------
     if (msg.type === 'teacher_create') {
+      const code = newCode();
+      if (!code) {
+        send(ws, { type: 'error', reason: 'server_full' });
+        return;
+      }
       const room = {
-        code: newCode(),
+        code,
         teacherKey: crypto.randomBytes(12).toString('hex'),
         mode: 'text',
         locked: false,
@@ -316,11 +363,13 @@ wss.on('connection', (ws) => {
           s.text = '';
           s.files = emptyFiles();
           s.output = '';
+          s.tin = '';
+          s.tout = '';
           s.state = 'idle';
           s.ts = Date.now();
           s.doneAt = 0;
           s.hand = false;
-          if (s.ws) send(s.ws, { type: 'set_text', text: '', files: emptyFiles(), clearOutput: true });
+          if (s.ws) send(s.ws, { type: 'set_text', text: '', files: emptyFiles(), tin: '', tout: '', clearOutput: true });
           if (s.ws) send(s.ws, { type: 'hand', hand: false });
           toTeachers(room, { type: 'student', student: publicStudent(id, s) });
         }
@@ -439,7 +488,7 @@ wss.on('connection', (ws) => {
           return;
         }
         id = crypto.randomBytes(8).toString('hex');
-        room.students.set(id, { name, text: '', files: emptyFiles(), output: '', state: 'idle', online: true, ts: Date.now(), ws: null, doneAt: 0, hand: false, handAt: 0 });
+        room.students.set(id, { name, text: '', files: emptyFiles(), output: '', tin: '', tout: '', state: 'idle', online: true, ts: Date.now(), ws: null, doneAt: 0, hand: false, handAt: 0 });
       }
       const s = room.students.get(id);
       if (s.ws && s.ws !== ws) s.ws.close();
@@ -450,7 +499,7 @@ wss.on('connection', (ws) => {
       ws.room = room;
       ws.studentId = id;
       room.touched = Date.now();
-      send(ws, { type: 'student_ready', id, text: s.text, files: s.files, output: s.output, mode: room.mode, locked: room.locked, hand: !!s.hand, board: boardOf(room), timer: timerMsg(room), task: room.task, sql: room.sql, media: mediaList(room) });
+      send(ws, { type: 'student_ready', id, text: s.text, files: s.files, output: s.output, tin: s.tin || '', tout: s.tout || '', mode: room.mode, locked: room.locked, hand: !!s.hand, board: boardOf(room), timer: timerMsg(room), task: room.task, sql: room.sql, media: mediaList(room) });
       toTeachers(room, { type: 'student', student: publicStudent(id, s) });
       if (s.doneAt) pushBoard(room);
       return;
@@ -509,6 +558,10 @@ wss.on('connection', (ws) => {
           css: String(f.css || '').slice(0, MAX_FILE),
           js: String(f.js || '').slice(0, MAX_FILE),
         };
+      } else if (msg.type === 'txt') {
+        if (room.locked) return;
+        const v = String(msg.txt || '').slice(0, MAX_TXT);
+        if (msg.which === 'out') s.tout = v; else s.tin = v;
       } else if (msg.type === 'output') {
         s.output = String(msg.output || '').slice(-MAX_OUT);
         s.state = STATES.includes(msg.state) ? msg.state : 'idle';

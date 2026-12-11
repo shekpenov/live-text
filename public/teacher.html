@@ -10,7 +10,7 @@
 <style>
   * { box-sizing: border-box; }
   body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
-  header { position:sticky; top:0; z-index:15; background:var(--card); box-shadow:0 1px 8px rgba(20,30,60,.1); padding:9px 18px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  header { position:sticky; top:0; z-index:35; background:var(--card); box-shadow:0 1px 8px rgba(20,30,60,.1); padding:6px 12px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
   .rl { display:block; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
   .chipbox { display:flex; flex-direction:column; cursor:pointer; padding:3px 12px; border-radius:10px; background:var(--soft); }
   .chipbox:hover { background:var(--soft2); }
@@ -90,7 +90,7 @@
   .tx.mono, .tm, .mcode, .mterm { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
   .tx.mono { font-size:calc(var(--fs, 15px) - 1px); min-height:110px; }
   .tx:empty::before { content:"—"; color:var(--muted); }
-  .tm { background:#12161f; color:#e6e9f2; padding:9px 12px; white-space:pre-wrap; word-break:break-word; font-size:calc(var(--fs, 15px) - 1px); line-height:1.4; overflow:auto; max-height:calc(var(--h, 320px) * .55); min-height:48px; border-radius:0 0 10px 10px; }
+  .tm { background:var(--term-bg); color:var(--term-fg); border-top:1px solid var(--term-bd); padding:9px 12px; white-space:pre-wrap; word-break:break-word; font-size:calc(var(--fs, 15px) - 1px); line-height:1.4; overflow:auto; max-height:calc(var(--h, 320px) * .55); min-height:48px; border-radius:0 0 10px 10px; }
   .tm:empty::before { content:"(вывода нет)"; color:var(--muted); }
   .empty { text-align:center; color:var(--muted); padding:70px 10px; }
   .empty b { color:var(--accent); font-size:20px; }
@@ -126,9 +126,9 @@
   .hcode .chg { background:var(--hl); border-radius:2px; }
   .mtabs button.pulse::after { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--warn); margin-left:6px; }
   .hprev { flex:1; min-height:0; width:100%; border:1.5px solid var(--line2); border-radius:10px; background:#fff; }
-  .hcon { margin-top:6px; background:#12161f; color:#e6e9f2; border-radius:10px; max-height:28%; min-height:60px; display:flex; flex-direction:column; }
+  .hcon { margin-top:6px; background:var(--term-bg); color:var(--term-fg); border:1px solid var(--term-bd); border-radius:10px; max-height:28%; min-height:60px; display:flex; flex-direction:column; }
   .hconh { display:flex; justify-content:space-between; align-items:center; padding:4px 10px; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
-  .hconh button { background:#232a3b; color:#c7cde0; padding:2px 8px; font-size:11px; border-radius:6px; }
+  .hconh button { background:var(--soft2); color:var(--text); padding:2px 8px; font-size:11px; border-radius:6px; }
   #hConOut { overflow:auto; padding:0 10px 8px; font:13px/1.45 ui-monospace, "Cascadia Code", Consolas, monospace; white-space:pre-wrap; word-break:break-word; }
   #hConOut .error { color:#ff8a8a; }
   #hConOut .warn { color:#ffd479; }
@@ -219,7 +219,6 @@
   .hview:not(.tp) .lpane .slist { display:flex; flex-wrap:wrap; overflow:visible; flex:none; gap:6px; padding:8px 10px 10px; }
   .hview:not(.tp) .sitem { flex:none; min-width:150px; }
   .hview:not(.tp) .hcol { flex:none; height:max(320px, calc((100vh - 260px) / 2)); }
-  .hview:not(.tp) .pc-b .ic { transform:rotate(90deg); }
 
   .lpane.in-side { flex:none; }
   .lpane.in-side.pane-hidden { display:flex !important; }
@@ -293,8 +292,79 @@
   .mt { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin-bottom:5px; }
   .mcode, .mterm { flex:1; min-height:0; overflow:auto; border-radius:10px; padding:14px; white-space:pre-wrap; word-break:break-word; font-size:17px; line-height:1.5; }
   .mcode { background:var(--soft); border:1.5px solid var(--line2); }
-  .mterm { background:#12161f; color:#e6e9f2; }
+  .mterm { background:var(--term-bg); color:var(--term-fg); border:1px solid var(--term-bd); }
   @media (max-width: 800px) { .mbody { grid-template-columns:1fr; grid-template-rows:1fr 1fr; } }
+  /* файлы input.txt / output.txt (Python): показываются по кнопке «txt» */
+  .tf { display:none; background:var(--term-bg2); color:var(--term-fg2); border-top:1px solid var(--term-bd); padding:6px 12px 8px; font-size:calc(var(--fs, 15px) - 2px); line-height:1.4; border-radius:0 0 10px 10px; }
+  .tf .tfp + .tfp { margin-top:6px; }
+  .tf b { display:block; font:600 11px system-ui, sans-serif; letter-spacing:.06em; text-transform:uppercase; color:var(--term-lab); margin-bottom:2px; }
+  .tf pre { margin:0; font-family:ui-monospace, "Cascadia Code", Consolas, monospace; white-space:pre-wrap; word-break:break-word; max-height:96px; overflow:auto; }
+  .tf pre.empty { color:var(--term-lab); font-style:italic; }
+  .grid.showtxt .tf { display:block; }
+  .grid.showtxt .tile.hascode > .tm { border-radius:0; }
+  .grid.feed .tile > .tf { grid-column:1 / -1; grid-row:3; }
+  .mbody.tri { grid-template-columns:1fr 1fr 1fr; }
+  @media (max-width: 1100px) { .mbody.tri { grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; } }
+  @media (max-width: 800px) { .mbody.tri { grid-template-columns:1fr; grid-template-rows:1fr 1fr 1fr; } }
+
+  /* ---- компактная шапка: всё важное в одной строке ---- */
+  .chipbox { flex-direction:row; align-items:center; gap:8px; height:36px; padding:0 10px; }
+  .chipbox .rl { display:none; }
+  .code { font-size:20px; letter-spacing:3px; line-height:1; }
+  .urlv { font-size:13px; font-weight:600; color:var(--muted); line-height:1; }
+  #viewBtn span, #viewBtn .ic:last-child { display:none; }
+  #viewBtn { width:36px; padding:0; }
+  .seg button { padding:6px 12px; }
+  .hchips { display:flex; gap:4px; }
+  .chp { display:inline-flex; align-items:center; gap:6px; height:36px; padding:0 11px; border-radius:10px; background:var(--soft2); color:var(--text); font-weight:700; font-variant-numeric:tabular-nums; position:relative; }
+  .chp.hidden { display:none; }
+  .chp.active { background:var(--accent-soft); color:var(--accent-text); }
+  .chp.run { color:var(--accent-text); } .chp.warn { color:var(--warnfg); background:var(--warnbg); }
+  .chp.over { background:var(--dangerbg); color:var(--danger); }
+  .chp.hot { background:var(--warnbg); color:var(--warnfg); }
+  .chp.on::after { content:""; position:absolute; top:6px; right:6px; width:7px; height:7px; border-radius:50%; background:var(--ok); }
+  /* правые панели — всплывающие карточки под шапкой */
+  .layout, .layout.noside { display:block; padding:12px 14px; }
+  .side { position:fixed; top:calc(var(--hh, 56px) + 6px); right:12px; width:min(340px, calc(100vw - 24px)); max-height:calc(100vh - var(--hh, 56px) - 20px); overflow:auto; z-index:30; display:none; }
+  .side.open { display:block; }
+  .side .card { display:none; margin:0; box-shadow:0 10px 36px rgba(20,30,60,.28); border:1px solid var(--line); }
+  .side[data-show="timer"] #timerCard, .side[data-show="hands"] #handsCard, .side[data-show="board"] #boardCard,
+  .side[data-show="task"] #taskCard, .side[data-show="media"] #mediaCard:not(.hidden), .side[data-show="sql"] #sqlCard:not(.hidden) { display:block; }
+  @media (max-width: 1000px) { .side { position:fixed; max-height:calc(100vh - var(--hh, 56px) - 20px); } }
+  /* ---- список учеников: узкая полоса сверху, выбранный ученик — на всю ширину ---- */
+  .hview, .hview.tp, .hview:not(.tp) { display:flex !important; flex-direction:column; gap:8px; height:auto; }
+  .hview.tp { height:calc(100vh - var(--hh, 56px) - 28px); min-height:420px; }
+  .lpane, .hview.tp .lpane, .hview:not(.tp) .lpane { order:-1 !important; display:flex !important; flex:none; flex-direction:row; align-items:center; min-height:0; }
+  .lpane .lhead, .lpane .pc, .hview.tp .lpane .pc { display:none !important; }
+  .lpane .slist, .hview:not(.tp) .lpane .slist, .lpane.in-side .slist { flex:1; display:flex; flex-direction:row; flex-wrap:wrap; gap:6px; padding:6px 8px; overflow-y:auto; overflow-x:hidden; max-height:92px; }
+  .sitem, .hview:not(.tp) .sitem { flex:none; min-width:0; padding:5px 11px; gap:6px; border-radius:9px; background:var(--soft); }
+  .sitem.active { background:var(--accent-soft); box-shadow:inset 0 0 0 1.5px var(--accent); }
+  .sitem.hand { background:var(--warnbg); }
+  .sitem .nm { flex:none; max-width:160px; }
+  .hview.tp .modal.inline { flex:1 1 auto; min-height:0; height:auto; order:1; }
+  .hview.tp .modal.inline .mbox { height:100%; }
+  #txtBtn span { display:none; } #txtBtn { padding:0 10px; }
+  .seg button { padding:6px 10px !important; }
+  #count { font-weight:700; font-size:14px; color:var(--text); padding:0 4px; white-space:nowrap; }
+  #count::before { content:"\25CF"; color:var(--ok); margin-right:5px; font-size:11px; }
+  #lockBtn { height:36px; padding:0 12px; }
+  .hview:not(.tp) { display:grid !important; grid-template-columns:minmax(0, 1fr); }
+  .hview:not(.tp) > .lpane { grid-column:1 / -1; }
+  .hview:not(.tp).o-cols { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .hview:not(.tp).o-cols .hcol { height:calc(100vh - var(--hh, 56px) - 120px); min-height:360px; }
+  /* вид окна ученика (Python/SQL): рядом или друг под другом */
+  .mbody.rows { grid-template-columns:minmax(0, 1fr); grid-template-rows:none; grid-auto-rows:minmax(0, 1fr); }
+  .hview.hidden { display:none !important; }
+  .tmt-wrap { overflow-x:auto; }
+  .rtt { border-collapse:collapse; font-size:calc(var(--fs, 15px) - 1px); margin:2px 0 2px; }
+  .rtt th, .rtt td { border:1px solid var(--term-bd); padding:3px 10px; text-align:left; white-space:nowrap; }
+  .rtt th { background:var(--soft2); color:var(--text); font-weight:700; position:sticky; top:0; }
+  .rtt td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .rtt td.nul { color:var(--term-lab); font-style:italic; }
+  .rtt tbody tr:nth-child(even) td { background:var(--term-bg2); }
+  .tmt-note { color:var(--term-lab); font-size:.88em; margin:0 0 8px; }
+  .tmt-txt { white-space:pre-wrap; margin-bottom:6px; } .tmt-txt.bad { color:var(--term-err); }
+  @media (max-width: 800px) { .hview.tp { height:auto; } .hview.tp .modal.inline { height:80vh; flex:none; } }
 </style>
 </head>
 <body>
@@ -315,7 +385,7 @@
       <span class="rl">Адрес для учеников</span><span class="urlv" id="url"></span>
     </div>
     <div class="seg" id="modeSeg">
-      <button data-m="text">Текст</button><button data-m="python">Python</button><button data-m="sql">SQL</button><button data-m="html">HTML / CSS / JS</button>
+      <button data-m="text">Текст</button><button data-m="python">Python</button><button data-m="sql">SQL</button><button data-m="html" title="HTML / CSS / JS">HTML</button>
     </div>
     <select id="modeSel" class="hidden">
       <option value="text">Текст</option><option value="python">Python</option><option value="sql">SQL</option><option value="html">HTML / CSS / JS</option>
@@ -325,8 +395,17 @@
       <button data-v="list" title="Список слева, выбранный ученик крупно"><i data-i="list"></i><span>Список</span></button>
       <button data-v="feed" title="Лента: все ученики друг под другом, листайте вниз"><i data-i="feed"></i><span>Лента</span></button>
     </div>
+    <div class="hchips" id="hchips">
+      <button class="chp" id="chTimer" data-card="timer" title="Таймер"><i data-i="clock"></i><span id="chTimerV">00:00</span></button>
+      <button class="chp" id="chHands" data-card="hands" title="Поднятые руки"><i data-i="hand"></i><span id="chHandsV">0</span></button>
+      <button class="chp" id="chBoard" data-card="board" title="Кто закончил"><i data-i="trophy"></i><span id="chBoardV">0</span></button>
+      <button class="chp" id="chTask" data-card="task" title="Задание ученикам"><i data-i="task"></i></button>
+      <button class="chp hidden" id="chMedia" data-card="media" title="Файлы для HTML"><i data-i="upload"></i></button>
+      <button class="chp hidden" id="chSql" data-card="sql" title="Таблицы SQL"><i data-i="grid"></i></button>
+    </div>
+    <button class="tb hidden" id="txtBtn" title="Показать у учеников файлы input.txt и output.txt (Python)"><i data-i="file"></i><span>txt</span></button>
     <span class="spacer"></span>
-    <span class="meta" id="count">0 из 0 в сети</span>
+    <span class="meta" id="count" title="Учеников в сети">0/0</span>
     <button id="lockBtn" class="tb pill" title="Блокировка ввода у всех учеников"></button>
     <button class="ibtn" id="themeBtn" title="Светлая / тёмная тема"></button>
     <div class="menu" id="viewMenu">
@@ -346,7 +425,6 @@
         <div class="mi link dng" id="newBtn"><span class="mil"><i data-i="plus"></i>Новая комната</span></div>
       </div>
     </div>
-    <button class="tb" id="sideBtn"><i data-i="panel"></i><span>Панель</span><span class="bdg" id="sideBdg"></span></button>
   </header>
   <div class="layout" id="layout">
   <main class="content">
@@ -392,11 +470,11 @@
       </div>
       <div class="tnote hidden" id="tmNote">Время вышло, ввод у учеников закрыт. Кнопки «+» продолжат отсчёт и откроют ввод</div>
     </div>
-    <div class="card">
+    <div class="card" id="handsCard">
       <h3><i data-i="hand"></i>Руки</h3>
       <div id="handsList"></div>
     </div>
-    <div class="card">
+    <div class="card" id="boardCard">
       <h3><i data-i="trophy"></i>Кто закончил<span class="grow"></span><button class="tb sm" id="lbReset" title="Очистить таблицу, не трогая таймер">Очистить</button></h3>
       <div id="boardList"></div>
     </div>
@@ -436,6 +514,7 @@
       <span class="edhint hidden" id="mEdHint">ученик видит ваши правки</span>
       <span class="spacer"></span>
       <button class="tb sm" id="mEdit" title="Править ответ ученика: он увидит ваши изменения выделенными"></button>
+      <button class="ibtn sm" id="mOrient" title="Окна рядом / друг под другом"></button>
       <button class="tb sm" id="mClose">Закрыть (Esc)</button>
     </div>
     <div class="mbody" id="mBody">
@@ -448,6 +527,7 @@
         <div class="mcm hidden" id="mEd"></div>
       </div>
       <div class="mcol" id="mTermCol"><div class="mt prow"><span id="mTermT">Вывод программы</span><span class="grow"></span><button class="ibtn sm" id="mRunBtn" title="Запустить у себя на таблицах комнаты (ученик не увидит)"><i data-i="play"></i></button><button class="ibtn sm hidden" id="mBackBtn" title="Показать результат ученика"><i data-i="undo"></i></button></div><pre class="mterm" id="mTerm"></pre></div>
+      <div class="mcol hidden" id="mTxtCol"><div class="mt">input.txt</div><pre class="mterm" id="mTxtIn" style="flex:1 1 0"></pre><div class="mt" style="margin-top:8px">output.txt</div><pre class="mterm" id="mTxtOut" style="flex:1 1 0"></pre></div>
       <div class="mcol hidden" id="mPrevCol">
         <div class="mt prow"><span>Страница</span><span class="grow"></span><span class="note hidden" id="mNote">снимок с JS</span><button class="tb sm" id="mJsBtn"><i data-i="play"></i><span>Запустить JS</span></button></div>
         <iframe id="mPrev" class="mprev" sandbox="" title="Страница ученика"></iframe>
@@ -541,7 +621,9 @@
     if (!board.length) bl.appendChild(empty('Пока никто не закончил'));
     board.forEach((x, i) => bl.appendChild(row(i + 1, x.name, x.ms == null ? '' : fmtMs(x.ms), '',
       () => focusStudent(x.id), () => ws.send(JSON.stringify({ type: 'lb_remove', id: x.id })), 'Убрать из таблицы')));
-    $('sideBdg').textContent = hands.length ? String(hands.length) : '';
+    $('chHandsV').textContent = String(hands.length);
+    $('chHands').classList.toggle('hot', hands.length > 0);
+    $('chBoardV').textContent = String(board.length);
   }
   $('lbReset').onclick = () => { if (confirm('Очистить таблицу лидеров? Таймер не изменится.')) ws.send(JSON.stringify({ type: 'lb_reset' })); };
 
@@ -587,6 +669,8 @@
     }
     const d = $('tmDisp');
     d.textContent = fmtMs(ms);
+    $('chTimerV').textContent = fmtMs(ms);
+    $('chTimer').className = 'chp' + (cls ? ' ' + cls : '') + ($('chTimer').classList.contains('active') ? ' active' : '');
     d.className = 'tdisp' + (cls ? ' ' + cls : '');
     $('tmState').textContent = tag;
     $('tmState').className = 'tk-state' + (tagCls ? ' ' + tagCls : '');
@@ -629,10 +713,51 @@
   }));
   document.addEventListener('click', (e) => { if (!e.target.closest('.menu .pop')) document.querySelectorAll('.menu.open').forEach((x) => x.classList.remove('open')); });
   document.querySelectorAll('.pop .link').forEach((l) => l.addEventListener('click', () => document.querySelectorAll('.menu.open').forEach((x) => x.classList.remove('open'))));
-  let sideOpen = window.innerWidth >= 1100;
-  try { const v = localStorage.getItem('lt_side'); if (v !== null) sideOpen = v === '1'; } catch (e) { /* без хранилища */ }
-  function applySide() { placeList(); $('layout').classList.toggle('noside', !sideOpen); $('sideBtn').classList.toggle('active', sideOpen); if (hcm) setTimeout(() => hcm.refresh(), 0); }
-  $('sideBtn').onclick = () => { sideOpen = !sideOpen; try { localStorage.setItem('lt_side', sideOpen ? '1' : '0'); } catch (e) { /* без хранилища */ } applySide(); };
+  let mRows = false;
+  try { mRows = localStorage.getItem('lt_morient') === 'rows'; } catch (e) { /* без хранилища */ }
+  function applyMOrient() {
+    $('mBody').classList.toggle('rows', mRows);
+    $('mOrient').innerHTML = LT.ic(mRows ? 'cols' : 'rows');
+    $('mOrient').title = mRows ? 'Окна рядом (по горизонтали)' : 'Окна друг под другом (по вертикали)';
+    try { if (mcm) setTimeout(() => mcm.refresh(), 0); } catch (e) { /* редактор ещё не создан */ }
+  }
+  applyMOrient();
+  $('mOrient').onclick = () => { mRows = !mRows; try { localStorage.setItem('lt_morient', mRows ? 'rows' : 'cols'); } catch (e) { /* без хранилища */ } applyMOrient(); };
+  // панели справа (таймер, руки, кто закончил, задание, файлы, таблицы) раскрываются кнопками в шапке
+  const sideOpen = false; // список учеников теперь всегда полоса сверху
+  function applySide() { placeList(); if (hcm) setTimeout(() => hcm.refresh(), 0); }
+  function setHH() { document.documentElement.style.setProperty('--hh', $('app').querySelector('header').offsetHeight + 'px'); }
+  setHH(); window.addEventListener('resize', setHH);
+  let pinned = false, closeT = 0;
+  function showCard(name, chip) {
+    const sd = $('side');
+    setHH(); sd.dataset.show = name; sd.classList.add('open');
+    document.querySelectorAll('#hchips .chp').forEach((b) => b.classList.toggle('active', b.dataset.card === name));
+    // под своей кнопкой (но не за краем экрана)
+    const w = Math.min(340, window.innerWidth - 24), r = chip.getBoundingClientRect();
+    sd.style.left = Math.max(12, Math.min(r.left, window.innerWidth - w - 12)) + 'px'; sd.style.right = 'auto';
+  }
+  function closeCard() { pinned = false; clearTimeout(closeT); $('side').classList.remove('open'); document.querySelectorAll('#hchips .chp').forEach((b) => b.classList.remove('active')); }
+  function softClose() {
+    clearTimeout(closeT);
+    closeT = setTimeout(() => { if (!pinned && !$('side').contains(document.activeElement)) closeCard(); }, 350);
+  }
+  document.querySelectorAll('#hchips .chp').forEach((b) => {
+    b.addEventListener('mouseenter', () => { clearTimeout(closeT); if (!pinned || $('side').dataset.show !== b.dataset.card) { pinned = false; showCard(b.dataset.card, b); } });
+    b.addEventListener('mouseleave', softClose);
+    // клик закрепляет окошко (не исчезает, пока не нажмёте мимо); повторный клик закрывает
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = $('side').classList.contains('open') && $('side').dataset.show === b.dataset.card;
+      if (open && !pinned) { pinned = true; return; }
+      if (open && pinned) { closeCard(); return; }
+      showCard(b.dataset.card, b); pinned = true;
+    });
+  });
+  $('side').addEventListener('mouseenter', () => clearTimeout(closeT));
+  $('side').addEventListener('mouseleave', softClose);
+  document.addEventListener('click', (e) => { if (!e.target.closest('#side') && !e.target.closest('#hchips')) closeCard(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCard(); });
   function copyText(t, el) {
     const done = () => { const o = el.querySelector('.rl'); if (!o) return; const old = o.textContent; o.textContent = 'Скопировано ✓'; setTimeout(() => { o.textContent = old; }, 1200); };
     try { navigator.clipboard.writeText(t).then(done, done); } catch (e) { done(); }
@@ -790,6 +915,9 @@
         sqlActivate();
         renderAll();
         if (focusId) fillModal();
+      } else if (m.type === 'error' && m.reason === 'server_full') {
+        intentionalClose = true; ws.close(); intentionalClose = false;
+        alert('Сервер переполнен: открыто слишком много комнат. Закройте старые вкладки учителя или попробуйте через несколько минут.');
       } else if (m.type === 'error') {
         // старая комната пропала (сервер перезапускался) — создаём новую
         localStorage.removeItem('lt_teacher'); room = null;
@@ -817,7 +945,7 @@
   function updateCount() {
     const all = students.size;
     const on = [...students.values()].filter((s) => s.online).length;
-    $('count').textContent = on + ' из ' + all + ' в сети';
+    $('count').textContent = on + '/' + all; $('count').title = on + ' из ' + all + ' в сети';
     $('empty').classList.toggle('hidden', all > 0);
     renderBar();
     layout();
@@ -859,6 +987,15 @@
       t.classList.add('hascode');
       const tm = document.createElement('div'); tm.className = 'tm';
       t.append(tm);
+      if (mode === 'python') {
+        const tf = document.createElement('div'); tf.className = 'tf';
+        [['in', 'input.txt'], ['out', 'output.txt']].forEach(([k, n]) => {
+          const w = document.createElement('div'); w.className = 'tfp'; w.dataset.k = k;
+          const tl = document.createElement('b'); tl.textContent = n;
+          w.append(tl, document.createElement('pre')); tf.append(w);
+        });
+        t.append(tf);
+      }
     }
     fillTile(t, s);
     return t;
@@ -889,9 +1026,42 @@
     }
     setScrollText(t.querySelector('.tx'), s.text);
     const tm = t.querySelector('.tm');
-    if (tm) setScrollText(tm, s.output || '');
+    if (tm) setOut(tm, s.output || '');
+    t.querySelectorAll('.tf .tfp').forEach((w) => { const pr = w.querySelector('pre'); const v = (w.dataset.k === 'out' ? s.tout : s.tin) || ''; pr.classList.toggle('empty', !v); setScrollText(pr, v || '(пусто)'); });
   }
 
+  // SQL: вывод ученика приходит текстом; превращаем в настоящую таблицу (ширины колонок берём из линии «---+---»)
+  function parseSqlBlocks(text) {
+    return String(text || '').split('\n\n').map((blk) => {
+      const L = blk.split('\n');
+      if (L.length >= 3 && /^-+(-\+-+)*$/.test(L[1]) && /^\(.*\)$/.test(L[L.length - 1])) {
+        const w = L[1].split('-+-').map((x) => x.length);
+        const cut = (line) => { let p = 0; return w.map((n) => { const v = line.substr(p, n).replace(/\s+$/, ''); p += n + 3; return v; }); };
+        return { table: true, head: cut(L[0]), rows: L.slice(2, -1).map(cut), note: L[L.length - 1] };
+      }
+      return { table: false, text: blk };
+    });
+  }
+  function setOut(el, text) {
+    if (mode !== 'sql') { el._raw = undefined; return setScrollText(el, text); }
+    if (el._raw === text) return;
+    const keep = el.scrollTop, atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
+    el._raw = text; el.textContent = '';
+    if (!text) return;
+    parseSqlBlocks(text).forEach((b) => {
+      if (!b.table) { const d = document.createElement('div'); d.className = 'tmt-txt' + (/^Ошибка/.test(b.text) ? ' bad' : ''); d.textContent = b.text; el.appendChild(d); return; }
+      const wrap = document.createElement('div'); wrap.className = 'tmt-wrap';
+      const t = document.createElement('table'); t.className = 'rtt';
+      const tr = document.createElement('tr'); b.head.forEach((h) => { const th = document.createElement('th'); th.textContent = h; tr.appendChild(th); });
+      const th = document.createElement('thead'); th.appendChild(tr); t.appendChild(th);
+      const tb = document.createElement('tbody');
+      b.rows.forEach((r) => { const row = document.createElement('tr'); r.forEach((v) => { const td = document.createElement('td'); td.textContent = v; if (v === 'NULL') td.className = 'nul'; else if (/^-?\d+(\.\d+)?$/.test(v)) td.className = 'num'; row.appendChild(td); }); tb.appendChild(row); });
+      t.appendChild(tb); wrap.appendChild(t);
+      const n = document.createElement('div'); n.className = 'tmt-note'; n.textContent = b.note;
+      el.append(wrap, n);
+    });
+    el.scrollTop = atBottom ? el.scrollHeight : keep;
+  }
   function setScrollText(el, text) {
     if (el.textContent === text) return;
     const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
@@ -937,6 +1107,9 @@
   let hpanes = null;
   let view = 'tiles';
   try { const v = localStorage.getItem('lt_view'); view = (v === 'list' || v === 'feed') ? v : 'tiles'; } catch (e) { /* без хранилища */ }
+  let showTxt = false;
+  try { showTxt = localStorage.getItem('lt_txt') === '1'; } catch (e) { /* без хранилища */ }
+  const txtOn = () => showTxt && mode === 'python';
   const isList = () => mode === 'html' || view === 'list';
   const isCode = () => mode === 'python' || mode === 'sql'; // режимы «код + результат»
   const cmMode = () => (mode === 'python' ? 'python' : mode === 'sql' ? 'text/x-sqlite' : null);
@@ -954,7 +1127,7 @@
   // В HTML-режиме список учеников стоит в боковой панели под заданием (если панель открыта и хватает ширины)
   function placeList() {
     const lp = $('lpane'), side = $('side'), hv = $('hview');
-    const inSide = isList() && sideOpen && window.innerWidth > 1000;
+    const inSide = false;
     if (inSide) { if (lp.parentElement !== side) side.appendChild(lp); }
     else if (lp.parentElement !== hv) hv.insertBefore(lp, hv.firstChild);
     lp.classList.toggle('in-side', inSide);
@@ -964,6 +1137,9 @@
   function layout() {
     placeList();
     $('grid').classList.toggle('feed', view === 'feed');
+    $('grid').classList.toggle('showtxt', txtOn());
+    $('txtBtn').classList.toggle('hidden', mode !== 'python');
+    $('txtBtn').classList.toggle('active', txtOn());
     const list = isList(), tp = mode !== 'html';
     $('grid').classList.toggle('hidden', list);
     $('hview').classList.toggle('hidden', !list || students.size === 0);
@@ -1173,15 +1349,26 @@
     if (e.source !== $('hPrev').contentWindow) return;
     const d = e.data;
     if (!d || !d.lt) return;
-    const line = document.createElement('div');
-    line.className = d.t === 'error' ? 'error' : (d.t === 'warn' ? 'warn' : '');
-    line.textContent = String(d.m).slice(0, 2000);
-    const out = $('hConOut');
-    out.appendChild(line);
+    // строки копятся и выводятся пачкой раз в 50 мс: console.log в цикле не подвешивает страницу
+    conQ.push(d);
+    if (conQ.length > 200) conQ.splice(0, conQ.length - 200);
+    if (!conRaf) conRaf = setTimeout(flushCon, 50);
+  });
+  let conQ = [], conRaf = 0;
+  function flushCon() {
+    conRaf = 0;
+    const out = $('hConOut'), frag = document.createDocumentFragment();
+    for (const d of conQ.splice(0)) {
+      const line = document.createElement('div');
+      line.className = d.t === 'error' ? 'error' : (d.t === 'warn' ? 'warn' : '');
+      line.textContent = String(d.m).slice(0, 2000);
+      frag.appendChild(line);
+    }
+    out.appendChild(frag);
     while (out.childNodes.length > 200) out.removeChild(out.firstChild);
     $('hConBox').classList.remove('hidden');
     out.scrollTop = out.scrollHeight;
-  });
+  }
 
   // ---------- окно просмотра одного ученика ----------
   let mTab = 'html';
@@ -1258,6 +1445,9 @@
     const py = isCode();
     const ht = mode === 'html';
     $('mTermCol').classList.toggle('hidden', !py);
+    $('mTxtCol').classList.toggle('hidden', !txtOn());
+    $('mBody').classList.toggle('tri', txtOn());
+    if (txtOn()) { [['mTxtIn', s.tin], ['mTxtOut', s.tout]].forEach(([id, v]) => { $(id).style.opacity = v ? '' : '.55'; setScrollText($(id), v || '(пусто)'); }); }
     $('mPrevCol').classList.toggle('hidden', !ht);
     $('mTabs').classList.toggle('hidden', !ht);
     $('mBody').classList.toggle('single', mode === 'text');
@@ -1282,7 +1472,7 @@
         applyDiff(mcm.getDoc(), s.text || '', true);
       }
       setTimeout(() => mcm.refresh(), 0);
-      if (!tShown) setScrollText($('mTerm'), s.output || '');
+      if (!tShown) setOut($('mTerm'), s.output || '');
     }
   }
 
@@ -1353,6 +1543,12 @@
   setInterval(() => { if (ws && ws.readyState === 1) ws.send('{"type":"ping"}'); }, 25000);
 
   // ---------- вид: плитки / список ----------
+  $('txtBtn').addEventListener('click', () => {
+    showTxt = !showTxt;
+    try { localStorage.setItem('lt_txt', showTxt ? '1' : '0'); } catch (e) { /* без хранилища */ }
+    layout(); renderAll();
+    if (focusId) fillModal();
+  });
   document.querySelectorAll('#viewSeg button').forEach((b) => b.addEventListener('click', () => {
     if (view === b.dataset.v) return;
     view = b.dataset.v;
@@ -1382,6 +1578,7 @@
     curTask = (t && t.text) || '';
     if (fill) $('tkText').value = curTask;
     $('tkState').classList.toggle('hidden', !curTask);
+    $('chTask').classList.toggle('on', !!curTask);
   }
   $('tkSend').onclick = () => {
     const text = $('tkText').value.trim();
@@ -1457,6 +1654,10 @@
   function sqlActivate() {
     $('sqlCard').classList.toggle('hidden', mode !== 'sql');
     $('mediaCard').classList.toggle('hidden', mode !== 'html');
+    $('chSql').classList.toggle('hidden', mode !== 'sql');
+    $('chMedia').classList.toggle('hidden', mode !== 'html');
+    if ((mode !== 'sql' && $('side').dataset.show === 'sql') || (mode !== 'html' && $('side').dataset.show === 'media')) closeCard();
+    setHH();
     if (mode === 'sql') { renderSqlCard(); tdb.sync(sqlParts); }
   }
   function setSqlParts(list) { sqlParts = list || []; renderSqlCard(); if (mode === 'sql') tdb.sync(sqlParts); }
@@ -1590,7 +1791,7 @@
     tpy.onerror = () => { tAppend('\nНе удалось запустить Python.\n'); tKill(); };
     tpy.onmessage = (e) => {
       const m = e.data;
-      if (m.type === 'ready') { tOut = ''; $('mTerm').textContent = ''; tpy.postMessage({ type: 'run', code }); }
+      if (m.type === 'ready') { tOut = ''; $('mTerm').textContent = ''; tpy.postMessage({ type: 'run', code, txt: { in: (students.get(focusId) || {}).tin || '', out: (students.get(focusId) || {}).tout || '' } }); }
       else if (m.type === 'out') { if (first) { first = false; } tAppend(m.text); }
       else if (m.type === 'input_request') {
         tAppend(m.prompt);
@@ -1616,14 +1817,14 @@
     if (mode === 'sql') { tSqlRun(); return; }
     if (tpyState !== 'idle') { tAppend('\n[Остановлено]\n'); tKill(); } else tStart();
   };
-  $('mBackBtn').onclick = () => { tKill(); tShow(false); const s = students.get(focusId); setScrollText($('mTerm'), (s && s.output) || ''); };
+  $('mBackBtn').onclick = () => { tKill(); tShow(false); const s = students.get(focusId); setOut($('mTerm'), (s && s.output) || ''); };
   LT.btn($('mRunBtn'), 'play', '');
 
   // ---------- окна: перетаскивание, стрелки, скрытие ----------
   hpanes = LT.panes($('hview'), {
-    key: 'tch-html', restore: $('restH'),
+    key: 'tch-html', restore: $('restH'), defaultOrient: 'rows',
     onChange: () => setTimeout(() => { if (hcm) hcm.refresh(); }, 0),
-    template: (vis) => mode !== 'html' ? ($('lpane').classList.contains('in-side') ? 'minmax(0, 1fr)' : '210px minmax(0, 1fr)') : vis.map((id) => id === 'list' ? '200px' : 'minmax(0, 1fr)').join(' '),
+    template: (vis) => vis.filter((id) => id !== 'list').map(() => 'minmax(0, 1fr)').join(' '),
     panes: [
       { id: 'list', el: $('lpane'), title: 'Ученики', slot: document.querySelector('#lpane .lhead') },
       { id: 'code', el: $('hcolCode'), title: 'Код', slot: $('hhead1') },

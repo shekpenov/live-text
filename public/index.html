@@ -99,16 +99,17 @@
   #stopBtn { background:var(--danger); }
   #clrBtn { background:var(--soft2); color:var(--text); }
   .pystatus { font-size:13px; color:var(--muted); margin-left:6px; }
+  .split.o-rows { grid-template-columns:minmax(0,1fr) !important; grid-template-rows:repeat(var(--pn, 2), minmax(0, 1fr)); height:calc(100vh - 235px); height:calc(100dvh - 235px); min-height:480px; }
   .split { display:grid; grid-template-columns:repeat(var(--pn, 2), minmax(0, 1fr)); gap:12px; height:70vh; min-height:360px; }
   .pane { display:flex; flex-direction:column; min-height:0; }
   .pt { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:5px; }
   #editorHost { flex:1; min-height:0; border:1.5px solid var(--line); border-radius:10px; overflow:hidden; }
   #editorHost .CodeMirror { height:100%; font-size:15px; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
-  .term { flex:1; min-height:0; overflow:auto; background:#12161f; color:#e6e9f2; border-radius:10px; padding:12px; font:14px/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; white-space:pre-wrap; word-break:break-word; cursor:text; }
-  .term .err { color:#ff8a8a; }
+  .term { flex:1; min-height:0; overflow:auto; background:var(--term-bg); color:var(--term-fg); border:1px solid var(--term-bd); border-radius:10px; padding:12px; font:14px/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; white-space:pre-wrap; word-break:break-word; cursor:text; }
+  .term .err { color:var(--term-err); }
   .term .dim { color:var(--muted); }
-  .term .usr { color:#9fe3a1; }
-  #termIn { background:transparent; border:0; outline:0; color:#9fe3a1; font:inherit; width:70%; min-width:60px; padding:0; caret-color:#fff; }
+  .term .usr { color:var(--term-usr); }
+  #termIn { background:transparent; border:0; outline:0; color:var(--term-usr); font:inherit; width:70%; min-width:60px; padding:0; caret-color:var(--term-fg); }
   .pane { min-width:0; }
 
   /* Файлы от учителя */
@@ -124,6 +125,8 @@
   /* Режим SQL */
   #sqlRunBtn { background:var(--ok); }
   #sqlResetBtn, #sqlClrBtn { background:var(--soft2); color:var(--text); }
+  .txthost { flex:1; min-height:0; border:1.5px solid var(--line); border-radius:10px; overflow:hidden; }
+  .txthost .CodeMirror { height:100%; font-size:15px; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
   #sqlEditorHost { flex:1; min-height:0; border:1.5px solid var(--line); border-radius:10px; overflow:hidden; }
   #sqlEditorHost .CodeMirror { height:100%; font-size:15px; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
   .schema { flex:1; min-height:0; overflow:auto; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:8px; font-size:13px; }
@@ -171,12 +174,12 @@
   .prow label { margin:0; display:flex; align-items:center; gap:5px; font-size:12px; text-transform:none; letter-spacing:0; color:var(--muted); }
   .mini { padding:5px 11px; font-size:12px; border:0; border-radius:7px; background:var(--soft2); color:var(--text); cursor:pointer; }
   .preview { flex:1; min-height:0; width:100%; background:#fff; border:1.5px solid var(--line); border-radius:10px; }
-  .con { margin-top:6px; background:#12161f; color:#e6e9f2; border-radius:10px; max-height:30%; display:flex; flex-direction:column; min-height:60px; }
+  .con { margin-top:6px; background:var(--term-bg); color:var(--term-fg); border:1px solid var(--term-bd); border-radius:10px; max-height:30%; display:flex; flex-direction:column; min-height:60px; }
   .conh { display:flex; justify-content:space-between; align-items:center; padding:4px 10px; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
-  .conh .mini { background:#232a3b; color:#c7cde0; padding:2px 8px; }
+  .conh .mini { background:var(--soft2); color:var(--text); padding:2px 8px; }
   #conOut { overflow:auto; padding:0 10px 8px; font:13px/1.45 ui-monospace, "Cascadia Code", Consolas, monospace; white-space:pre-wrap; word-break:break-word; }
-  #conOut .error { color:#ff8a8a; }
-  #conOut .warn { color:#ffd479; }
+  #conOut .error { color:var(--term-err); }
+  #conOut .warn { color:var(--warnfg); }
 
   @media (max-width: 480px) { #handBtn span { display:none; } .toolbar button { padding:9px 12px; font-size:14px; } }
   @media (max-width: 800px) {
@@ -259,6 +262,14 @@
         <div class="pane" id="paneOut">
           <div class="pt"><span>Вывод и ввод</span></div>
           <div class="term" id="term"><span id="termOut"></span><input id="termIn" class="hidden" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        </div>
+        <div class="pane" id="paneTin">
+          <div class="pt"><span>input.txt (входной)</span></div>
+          <div id="tinHost" class="txthost" title="Программа читает этот файл: open('input.txt')"></div>
+        </div>
+        <div class="pane" id="paneTout">
+          <div class="pt"><span>output.txt (выходной)</span></div>
+          <div id="toutHost" class="txthost" title="Программа пишет в этот файл: open('output.txt', 'w')"></div>
         </div>
       </div>
     </div>
@@ -390,12 +401,16 @@
     if (scm && scm.getValue() !== v) scm.setValue(v);
     silent = false;
   }
+  // unsent.* — ученик что-то набрал, а до сервера это ещё не дошло (например, пропала связь).
+  // При переподключении такой набор не затирается копией с сервера, а отправляется.
+  const unsent = { text: false, files: false, in: false, out: false };
   function scheduleSend() {
+    unsent.text = true;
     clearTimeout(sendTimer);
     sendTimer = setTimeout(sendNow, 120);
   }
   function sendNow() {
-    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'text', text: getCode() }));
+    if (ws && ws.readyState === 1) { ws.send(JSON.stringify({ type: 'text', text: getCode() })); unsent.text = false; }
   }
   // редактор для режима «Текст» (в CodeMirror, чтобы можно было выделять правки учителя)
   const tcm = CodeMirror($('textHost'), { value: '', lineWrapping: true, placeholder: 'Пишите здесь...', spellcheck: true });
@@ -407,11 +422,25 @@
   LT.zoomFrame($('preview'), 'html-page');
   tcm.on('change', () => { if (!silent) scheduleSend(); });
 
+  // файлы input.txt и output.txt для режима Python (скрыты по умолчанию; программа видит их как обычные файлы)
+  const xcms = {};
+  let txtTimer = {};
+  function sendTxt(k) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify({ type: 'txt', which: k, txt: xcms[k].getValue() })); unsent[k] = false; } }
+  [['in', 'tinHost', 'input.txt', 'py-tin'], ['out', 'toutHost', 'output.txt', 'py-tout']].forEach(([k, host, name, zk]) => {
+    const c = CodeMirror($(host), { value: '', lineNumbers: true, lineWrapping: true, placeholder: 'Содержимое ' + name + '...', spellcheck: false });
+    xcms[k] = c;
+    LT.zoom($(host), { cm: c, key: zk });
+    c.on('change', () => { if (silent) return; unsent[k] = true; clearTimeout(txtTimer[k]); txtTimer[k] = setTimeout(() => sendTxt(k), 200); });
+  });
+  function setTxt(k, v) { silent = true; if (xcms[k].getValue() !== v) xcms[k].setValue(v); silent = false; }
+  const txtVals = () => ({ in: xcms.in.getValue(), out: xcms.out.getValue() });
+
   function applyLock(l) {
     locked = !!l;
     tcm.setOption('readOnly', locked ? 'nocursor' : false);
     $('textHost').classList.toggle('locked-ed', locked);
     if (cm) cm.setOption('readOnly', locked ? 'nocursor' : false);
+    xcms.in.setOption('readOnly', locked ? 'nocursor' : false); xcms.out.setOption('readOnly', locked ? 'nocursor' : false);
     if (scm) scm.setOption('readOnly', locked ? 'nocursor' : false);
     if (hcm) hcm.setOption('readOnly', locked ? 'nocursor' : false);
     $('lockMsg').style.display = locked ? 'block' : 'none';
@@ -572,6 +601,8 @@
     if (m.type === 'ready') {
       pyReady = true;
       setPyState('idle');
+    } else if (m.type === 'txt') {
+      Object.keys(m.files || {}).forEach((k) => { if (xcms[k]) { setTxt(k, m.files[k]); sendTxt(k); } });
     } else if (m.type === 'out') {
       appendOut(m.text, m.err ? 'err' : '');
     } else if (m.type === 'input_request') {
@@ -616,7 +647,7 @@
     if (!pyReady || pyState !== 'idle' || locked) return;
     clearTerm();
     setPyState('running');
-    pyWorker.postMessage({ type: 'run', code: getCode() });
+    pyWorker.postMessage({ type: 'run', code: getCode(), txt: txtVals() });
   }
 
   function stopCode(noRestart) {
@@ -679,13 +710,14 @@
   function onFilesChange() {
     if (silent) return;
     files = readFiles();
+    unsent.files = true;
     clearTimeout(filesTimer);
     filesTimer = setTimeout(sendFiles, 150);
     schedulePreview();
   }
 
   function sendFiles() {
-    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'files', files: readFiles() }));
+    if (ws && ws.readyState === 1) { ws.send(JSON.stringify({ type: 'files', files: readFiles() })); unsent.files = false; }
   }
 
   function setFiles(f) {
@@ -731,15 +763,26 @@
     if (e.source !== $('preview').contentWindow) return;
     const d = e.data;
     if (!d || !d.lt) return;
-    const line = document.createElement('div');
-    line.className = d.t === 'error' ? 'error' : (d.t === 'warn' ? 'warn' : '');
-    line.textContent = String(d.m).slice(0, 2000);
-    const out = $('conOut');
-    out.appendChild(line);
+    // строки копятся и выводятся пачкой раз в 50 мс: console.log в цикле не подвешивает страницу
+    conQ.push(d);
+    if (conQ.length > 200) conQ.splice(0, conQ.length - 200);
+    if (!conRaf) conRaf = setTimeout(flushCon, 50);
+  });
+  let conQ = [], conRaf = 0;
+  function flushCon() {
+    conRaf = 0;
+    const out = $('conOut'), frag = document.createDocumentFragment();
+    for (const d of conQ.splice(0)) {
+      const line = document.createElement('div');
+      line.className = d.t === 'error' ? 'error' : (d.t === 'warn' ? 'warn' : '');
+      line.textContent = String(d.m).slice(0, 2000);
+      frag.appendChild(line);
+    }
+    out.appendChild(frag);
     while (out.childNodes.length > 200) out.removeChild(out.firstChild);
     $('conBox').classList.remove('hidden');
     out.scrollTop = out.scrollHeight;
-  });
+  }
 
   // ---------- правки учителя ----------
   const tMarks = [];
@@ -1008,10 +1051,12 @@
   themeIcons();
 
   // ---------- окна: перетаскивание, стрелки, скрытие ----------
-  function refreshEditors() { setTimeout(() => { try { if (cm) cm.refresh(); if (scm) scm.refresh(); if (hcm) hcm.refresh(); } catch (e) { /* ещё не создан */ } }, 0); }
-  LT.panes($('splitPy'), { key: 'stu-py', restore: $('restPy'), onChange: refreshEditors, panes: [
+  function refreshEditors() { setTimeout(() => { try { if (cm) cm.refresh(); xcms.in.refresh(); xcms.out.refresh(); if (scm) scm.refresh(); if (hcm) hcm.refresh(); } catch (e) { /* ещё не создан */ } }, 0); }
+  LT.panes($('splitPy'), { key: 'stu-py', restore: $('restPy'), onChange: refreshEditors, defaultHidden: ['tin', 'tout'], panes: [
     { id: 'code', el: $('paneCode'), title: 'Код', slot: $('paneCode').querySelector('.pt') },
-    { id: 'out', el: $('paneOut'), title: 'Вывод', slot: $('paneOut').querySelector('.pt') }] });
+    { id: 'out', el: $('paneOut'), title: 'Вывод', slot: $('paneOut').querySelector('.pt') },
+    { id: 'tin', el: $('paneTin'), title: 'input.txt', slot: $('paneTin').querySelector('.pt') },
+    { id: 'tout', el: $('paneTout'), title: 'output.txt', slot: $('paneTout').querySelector('.pt') }] });
   LT.panes($('splitSql'), { key: 'stu-sql', restore: $('restSql'), onChange: refreshEditors,
     template: (vis) => vis.map(() => 'minmax(0, 1fr)').join(' '), panes: [
     { id: 'schema', el: $('paneSchema'), title: 'Таблицы', slot: $('paneSchema').querySelector('.pt') },
@@ -1039,17 +1084,18 @@
         $('work').classList.remove('hidden');
         $('who').textContent = state.name + ' · комната ' + state.code;
         locked = !!m.locked;
+        // не затираем то, что ученик успел набрать без связи: такой набор отправляем, иначе берём копию с сервера
+        [['in', m.tin], ['out', m.tout]].forEach(([k, v]) => { if (typeof v === 'string') { if (unsent[k] || (!v && xcms[k].getValue())) sendTxt(k); else setTxt(k, v); } });
         setMode(m.mode);
         {
           const lf = readFiles();
           const localEmpty = !lf.html && !lf.css && !lf.js;
           const sf = m.files || {};
           const serverEmpty = !sf.html && !sf.css && !sf.js;
-          if (!localEmpty && serverEmpty) sendFiles(); // ученик успел набрать без связи
+          if (!localEmpty && (unsent.files || serverEmpty)) sendFiles();
           else setFiles(sf);
         }
-        // не затираем то, что ученик успел набрать без связи
-        if (getCode() === '' || m.text !== '') setCode(m.text);
+        if (!unsent.text && (getCode() === '' || m.text !== '')) setCode(m.text);
         if (termText === '' && m.output) { termText = m.output; renderTerm(); }
         applyLock(m.locked);
         setHand(m.hand);
@@ -1071,6 +1117,8 @@
       } else if (m.type === 'set_text') {
         setCode(m.text);
         if (m.files) setFiles(m.files);
+        if (typeof m.tin === 'string') setTxt('in', m.tin);
+        if (typeof m.tout === 'string') setTxt('out', m.tout);
         if (m.clearOutput) clearTerm();
       } else if (m.type === 'board') {
         setBoard(m.board);

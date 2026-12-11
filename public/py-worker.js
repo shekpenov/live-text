@@ -83,13 +83,18 @@ function cleanError(e) {
   return msg.trimEnd();
 }
 
-async function run(code) {
+const TXT = { in: 'input.txt', out: 'output.txt' };
+const MAX_TXT = 100000;
+
+async function run(code, txt) { // txt = { in, out } — содержимое двух файлов
   total = 0;
   limitHit = false;
   outBuf = '';
   outErr = false;
   lastFlush = Date.now();
   let error = null;
+  const before = txt && typeof txt === 'object' ? txt : null;
+  if (before) for (const k of ['in', 'out']) { try { pyodide.FS.writeFile(TXT[k], String(before[k] || '')); } catch (e) { /* файл недоступен */ } }
   try {
     try {
       await pyodide.loadPackagesFromImports(code);
@@ -113,6 +118,17 @@ async function run(code) {
     /* игнорируем */
   }
   flush();
+  if (before) {
+    // программа могла изменить файлы — отправляем новое содержимое в окна файлов
+    const changed = {};
+    for (const k of ['in', 'out']) {
+      try {
+        const now = pyodide.FS.readFile(TXT[k], { encoding: 'utf8' }).slice(0, MAX_TXT);
+        if (now !== String(before[k] || '')) changed[k] = now;
+      } catch (e) { /* файл удалён или не читается — оставляем как было */ }
+    }
+    if (Object.keys(changed).length) postMessage({ type: 'txt', files: changed });
+  }
   postMessage({ type: 'done', error });
 }
 
@@ -147,6 +163,6 @@ self.onmessage = async (e) => {
       postMessage({ type: 'init_error', error: String((err && err.message) || err) });
     }
   } else if (m.type === 'run') {
-    await run(m.code);
+    await run(m.code, m.txt);
   }
 };

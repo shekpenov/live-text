@@ -43,17 +43,24 @@
         var w = code.slice(i, j), k = j;
         while (k < n && /\s/.test(code[k])) k++;
         if ((w === 'for' || w === 'while') && code[k] === '(') {
-          var depth = 0, p = k;
+          var depth = 0, p = k, semis = [];
           while (p < n) {
             var c = code[p];
             if (c === '"' || c === "'" || c === '`') { p = skipStr(code, p); continue; }
             if (c === '(') depth++;
             else if (c === ')') { depth--; if (depth === 0) break; }
+            else if (c === ';' && depth === 1) semis.push(p);
             p++;
           }
           var q = p + 1;
           while (q < n && /\s/.test(code[q])) q++;
           if (p < n && code[q] === '{') { out += code.slice(i, q + 1) + '__ltl();'; i = q + 1; continue; }
+          // цикл без фигурных скобок: while (x) y++;  for (;;) y++;  — проверку вставляем в заголовок
+          if (p < n && w === 'while') { out += code.slice(i, k + 1) + '__ltl(),' + code.slice(k + 1, p + 1); i = p + 1; continue; }
+          if (p < n && w === 'for' && semis.length === 2) {
+            var upd = code.slice(semis[1] + 1, p);
+            out += code.slice(i, semis[1] + 1) + (upd.trim() ? '__ltl(),' + upd : '__ltl()') + ')'; i = p + 1; continue;
+          }
         } else if (w === 'do' && code[k] === '{') {
           out += code.slice(i, k + 1) + '__ltl();'; i = k + 1; continue;
         }

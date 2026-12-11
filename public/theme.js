@@ -116,21 +116,26 @@
   // LT.panes(container, {key, panes:[{id, el, title, slot}], template(visibleIds)->строка колонок, restore: элемент})
   LT.panes = function (container, o) {
     var LS = 'lt_lay_' + o.key;
-    var st = { order: o.panes.map(function (p) { return p.id; }), hidden: [] };
+    var st = { order: o.panes.map(function (p) { return p.id; }), hidden: [], orient: o.defaultOrient || 'cols' };
     try {
       var s = JSON.parse(localStorage.getItem(LS) || 'null');
       if (s && Array.isArray(s.order)) {
         var known = o.panes.map(function (p) { return p.id; });
         var ord = s.order.filter(function (id) { return known.indexOf(id) >= 0; });
         known.forEach(function (id) { if (ord.indexOf(id) < 0) ord.push(id); });
+        if (s.orient === 'rows' || s.orient === 'cols') st.orient = s.orient;
         st.order = ord; st.hidden = (s.hidden || []).filter(function (id) { return known.indexOf(id) >= 0; });
+        // окна, появившиеся после сохранения раскладки, но скрытые по умолчанию
+        (o.defaultHidden || []).forEach(function (id) { if ((s.seen || []).indexOf(id) < 0 && known.indexOf(id) >= 0 && st.hidden.indexOf(id) < 0) st.hidden.push(id); });
+      } else {
+        st.hidden = (o.defaultHidden || []).filter(function (id) { return st.order.indexOf(id) >= 0; });
       }
     } catch (e) { /* без хранилища */ }
     var byId = {};
     o.panes.forEach(function (p) { byId[p.id] = p; });
     var mq = window.matchMedia('(min-width: 801px)');
 
-    function save() { try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) { /* без хранилища */ } }
+    function save() { st.seen = o.panes.map(function (p) { return p.id; }); try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) { /* без хранилища */ } }
     function move(id, dir) {
       var vis = st.order.filter(function (x) { return st.hidden.indexOf(x) < 0; });
       var i = vis.indexOf(id), j = i + dir;
@@ -163,7 +168,9 @@
       });
       var vis = st.order.filter(function (x) { return st.hidden.indexOf(x) < 0; });
       container.style.setProperty('--pn', vis.length);
-      container.style.gridTemplateColumns = (o.template && mq.matches) ? o.template(vis) : '';
+      container.classList.toggle('o-rows', st.orient === 'rows');
+      container.classList.toggle('o-cols', st.orient !== 'rows');
+      container.style.gridTemplateColumns = (o.template && mq.matches && st.orient !== 'rows') ? o.template(vis) : '';
       if (o.restore) {
         o.restore.textContent = '';
         st.hidden.forEach(function (id) {
@@ -181,14 +188,17 @@
         if (p._l) p._l.disabled = first || vis.length < 2;
         if (p._r) p._r.disabled = last || vis.length < 2;
         if (p._h) p._h.disabled = vis.length < 2;
+        if (p._o) { p._o.innerHTML = LT.ic(st.orient === 'rows' ? 'cols' : 'rows'); p._o.title = st.orient === 'rows' ? 'Окна рядом (по горизонтали)' : 'Окна друг под другом (по вертикали)'; p._o.disabled = vis.length < 2; }
       });
       if (o.onChange) o.onChange(vis);
     }
     o.panes.forEach(function (p) {
       var c = document.createElement('span'); c.className = 'pc';
       var g = document.createElement('span'); g.className = 'pc-grip'; g.title = 'Перетащить окно'; g.draggable = true; g.innerHTML = LT.ic('grip');
-      var l = document.createElement('button'); l.className = 'pc-b'; l.title = 'Сдвинуть влево / вверх'; l.innerHTML = LT.ic('left');
-      var r = document.createElement('button'); r.className = 'pc-b'; r.title = 'Сдвинуть вправо / вниз'; r.innerHTML = LT.ic('right');
+      var ob = document.createElement('button'); ob.className = 'pc-b pc-o';
+      ob.onclick = function () { st.orient = st.orient === 'rows' ? 'cols' : 'rows'; render(); save(); };
+      var l = document.createElement('button'); l.className = 'pc-b pc-mv'; l.title = 'Сдвинуть влево / вверх'; l.innerHTML = LT.ic('left');
+      var r = document.createElement('button'); r.className = 'pc-b pc-mv'; r.title = 'Сдвинуть вправо / вниз'; r.innerHTML = LT.ic('right');
       var h = document.createElement('button'); h.className = 'pc-b'; h.title = 'Скрыть окно'; h.innerHTML = LT.ic('eye-off');
       l.onclick = function () { move(p.id, -1); }; r.onclick = function () { move(p.id, 1); }; h.onclick = function () { setHidden(p.id, true); };
       g.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', 'lt-pane:' + p.id); e.dataTransfer.effectAllowed = 'move'; p.el.classList.add('pane-drag'); });
@@ -199,8 +209,8 @@
         var t = e.dataTransfer.getData('text/plain'); p.el.classList.remove('pane-over');
         if (t.indexOf('lt-pane:') === 0 && byId[t.slice(8)]) { e.preventDefault(); dropOn(t.slice(8), p.id); }
       });
-      c.append(g, l, r, h);
-      p._l = l; p._r = r; p._h = h;
+      c.append(g, ob, l, r, h);
+      p._l = l; p._r = r; p._h = h; p._o = ob;
       (p.slot || p.el).appendChild(c);
     });
     if (mq.addEventListener) mq.addEventListener('change', render);
