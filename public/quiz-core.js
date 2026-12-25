@@ -17,6 +17,70 @@
   var RE_ITEM = /^\s*(\d)\s*[).]\s*(.*)$/;
   var RE_NUM = /^\s*(\d{1,3})\s*[.)]\s*(.*)$/;
 
+  // ---------------------------------------------------------------- картинки SVG прямо в тексте теста
+  // Блок <svg …>…</svg> заменяется короткой ссылкой ![](svg:0), дальше он ведёт себя как обычная картинка:
+  // может стоять в вопросе, варианте, пункте, таблице и пояснении. Внутри ```кода``` (кроме ```svg) остаётся текстом.
+  // Упоминание тега без размеров (<svg>) картинкой не считается — это может быть вопрос по HTML.
+  var SVG_OPEN = /<svg\s(?=[^<>]*(?:viewBox|width|xmlns))[^<>]*>/i;
+
+  function attr(tag, name) { var m = new RegExp('\\s' + name + '\\s*=\\s*["\']([^"\']*)["\']', 'i').exec(tag); return m ? m[1] : null; }
+  // Картинка рисуется через <img>: нужны xmlns и размеры, иначе браузер её не покажет или покажет крошечной
+  function fixSvg(svg) {
+    var tag = /^<svg\b[^>]*>/i.exec(svg)[0], body = svg.slice(tag.length), add = '';
+    var num = function (v) { return /^\s*[\d.]+\s*(px)?\s*$/.test(v || '') ? parseFloat(v) : 0; };
+    var w = num(attr(tag, 'width')), h = num(attr(tag, 'height'));
+    var vb = (attr(tag, 'viewBox') || '').trim().split(/[\s,]+/).map(Number);
+    if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
+      if (w && !h) h = w * vb[3] / vb[2];
+      else if (h && !w) w = h * vb[2] / vb[3];
+      else if (!w) { var k = Math.max(1, 320 / Math.max(vb[2], vb[3])); w = vb[2] * k; h = vb[3] * k; }
+    } else {
+      if (w && h) add += ' viewBox="0 0 ' + w + ' ' + h + '"';
+      w = w || 300; h = h || 150;
+    }
+    w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
+    tag = tag.replace(/\s(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
+    if (!/\sxmlns\s*=/.test(tag)) add += ' xmlns="http://www.w3.org/2000/svg"';
+    if (/xlink:/.test(svg) && !/xmlns:xlink/.test(svg)) add += ' xmlns:xlink="http://www.w3.org/1999/xlink"';
+    tag = tag.replace(/^<svg/i, '<svg' + add + ' width="' + w + '" height="' + h + '"');
+    return { svg: tag + body.replace(/&nbsp;/g, '&#160;'), w: w, h: h };
+  }
+  function takeSvg(text) {
+    var images = [], broken = [], open = 0;
+    var lines = String(text || '').replace(/\r/g, '').split('\n'), res = [], chunk = [], fence = null;
+    // part — текст не дальше строки с ответом, поэтому незакрытый <svg> не «съест» следующие вопросы
+    function pull(t) {
+      var o = '', m;
+      while ((m = SVG_OPEN.exec(t))) {
+        var re = /<svg\b[^<>]*>|<\/svg\s*>/gi, depth = 0, end = -1, x;
+        o += t.slice(0, m.index); t = t.slice(m.index);
+        while ((x = re.exec(t))) {
+          if (x[0][1] === '/') { if (--depth === 0) { end = re.lastIndex; break; } } else if (!/\/>$/.test(x[0])) depth++;
+        }
+        if (end < 0) { broken.push(open + 1); break; }
+        o += '![](svg:' + images.length + ')'; images.push(fixSvg(t.slice(0, end))); t = t.slice(end);
+      }
+      return o + t;
+    }
+    function flush() { if (chunk.length) { res.push(pull(chunk.join('\n'))); chunk = []; } }
+    lines.forEach(function (ln) {
+      var f = /^\s*```\s*(\w*)/.exec(ln);
+      if (f && fence === null) { fence = f[1].toLowerCase(); if (fence !== 'svg') { flush(); res.push(ln); } return; }
+      if (f) { if (fence !== 'svg') res.push(ln); fence = null; return; }
+      if (fence !== null && fence !== 'svg') { res.push(ln); return; }
+      if (RE_ANSWER.test(ln)) { flush(); res.push(ln); open++; } else chunk.push(ln);
+    });
+    flush();
+    return { text: res.join('\n'), images: images, broken: broken };
+  }
+  // f(номер) → адрес картинки; меняет ссылки svg:N во всех частях вопроса
+  function mapImages(q, f) {
+    var fix = function (s) { return String(s || '').replace(/!\[\]\(svg:(\d+)\)/g, function (a, n) { var u = f(+n); return u ? '![](' + u + ')' : a; }); };
+    q.text = fix(q.text); q.explain = fix(q.explain);
+    q.options.concat(q.items).forEach(function (o) { o.text = fix(o.text); });
+  }
+  var RE_IMG_LINE = /^\s*(?:!\[[^\]]*\]\([^)]+\)\s*)+$/;
+
   // ---------------------------------------------------------------- разбор
   function splitRecords(text) {
     var lines = String(text || '').replace(/\r/g, '').split('\n');
@@ -75,6 +139,10 @@
     while (lines.length && lines[0].trim() === '') lines.shift();
     while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
     var n = idx + 1, m;
+    // картинка стоит перед номером вопроса — переносим её под первую строку
+    var pre = 0;
+    while (pre < lines.length && (RE_IMG_LINE.test(lines[pre]) || lines[pre].trim() === '')) pre++;
+    if (pre && pre < lines.length && RE_NUM.test(lines[pre])) lines = [lines[pre]].concat(lines.slice(0, pre), lines.slice(pre + 1));
     if (lines.length && (m = RE_NUM.exec(lines[0]))) { n = parseInt(m[1], 10); lines[0] = m[2]; }
     var text = [], opts = [], items = [], fence = false, mode = 'text', last = null;
     for (var i = 0; i < lines.length; i++) {
@@ -118,15 +186,16 @@
   }
 
   function parseTest(text) {
-    var sp = splitRecords(text), questions = [], errors = [];
+    var ts = takeSvg(text), sp = splitRecords(ts.text), questions = [], errors = [];
     sp.recs.forEach(function (rec, i) {
       var r = parseRecord(rec, i);
       if (r.error) errors.push({ n: r.n || i + 1, msg: r.error });
       else { r.q.id = 'q' + (questions.length + 1); questions.push(r.q); if (r.q.warn) errors.push({ n: r.q.n, msg: r.q.warn, warn: true }); }
     });
+    ts.broken.forEach(function (n) { errors.push({ n: n, msg: 'у картинки SVG нет закрывающего тега </svg>' }); });
     if (sp.tail) errors.push({ n: sp.recs.length + 1, msg: 'после последнего ответа остался текст без строки «Правильный ответ: …»', warn: true });
     // номера по порядку; если нет повторов — оставляем авторские
-    return { questions: questions, errors: errors };
+    return { questions: questions, errors: errors, images: ts.images };
   }
 
   // ---------------------------------------------------------------- баллы
@@ -186,8 +255,16 @@
     src = String(src || '').trim();
     if (/^https?:\/\//i.test(src)) return src;
     if (/^[^:\/\\]+$/.test(src) && mediaBase) return mediaBase + encodeURIComponent(src);
-    if (/^\/media\//.test(src)) return src;
+    if (/^\/(?:media|quiz-img)\//.test(src)) return src;
     return null;
+  }
+
+  function svgUrl(pic) { return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(pic.svg); }
+  // размер известен заранее (он в имени файла) — страница не прыгает, пока картинка грузится
+  function sized(im, p) {
+    var m = p.w ? [0, p.w, p.h] : /-(\d+)x(\d+)\.[a-z]+$/.exec(p);
+    if (!m || !+m[1] || !+m[2]) return;
+    im.classList.add('sized'); im.style.setProperty('--w', m[1] + 'px'); im.style.setProperty('--r', String(m[1] / m[2]));
   }
 
   function inline(parent, text, opts) {
@@ -196,8 +273,9 @@
     while ((m = re.exec(text))) {
       addText(text.slice(last, m.index)); last = m.index + m[0].length;
       if (m[1]) {
-        var src = safeSrc(m[3], opts.mediaBase);
-        if (src) { var im = document.createElement('img'); im.className = 'qimg'; im.alt = m[2]; im.src = src; im.loading = 'lazy'; parent.appendChild(im); }
+        var sv = /^svg:(\d+)$/.exec(m[3]), pic = sv && opts.images && opts.images[+sv[1]];
+        var src = pic ? svgUrl(pic) : safeSrc(m[3], opts.mediaBase);
+        if (src) { var im = document.createElement('img'); im.className = 'qimg'; im.alt = m[2]; im.src = src; im.decoding = 'sync'; sized(im, pic || src); parent.appendChild(im); }
         else addText(m[0]);
       } else if (m[4]) { var c = document.createElement('code'); c.className = 'qic'; c.textContent = m[5]; parent.appendChild(c); }
       else { var b = document.createElement('b'); b.textContent = m[7]; parent.appendChild(b); }
@@ -260,5 +338,5 @@
     return { id: q.id, n: q.n, type: q.type, text: q.text, options: q.options, items: q.items, max: q.max };
   }
 
-  return { parseTest: parseTest, scoreAnswer: scoreAnswer, normAnswer: normAnswer, stats: stats, render: render, publicQuestion: publicQuestion, LET: LET };
+  return { parseTest: parseTest, mapImages: mapImages, svgUrl: svgUrl, MAX_TEXT: 1200000, scoreAnswer: scoreAnswer, normAnswer: normAnswer, stats: stats, render: render, publicQuestion: publicQuestion, LET: LET };
 });

@@ -15,7 +15,8 @@ const MAX_STUDENTS = 200;
 const ROOM_TTL_MS = 12 * 60 * 60 * 1000; // комната живёт 12 часов без активности
 const MAX_FILE = 30000;       // максимум символов в одной вкладке HTML/CSS/JS
 const MODES = ['text', 'python', 'html', 'sql', 'quiz'];
-const MAX_QUIZ_TEXT = 400000;   // максимум символов в тексте теста
+const MAX_QUIZ_TEXT = Quiz.MAX_TEXT; // максимум символов в тексте теста (вместе с кодом картинок SVG)
+const MAX_QUIZ_SERVER = 20000000; // то же для всех комнат вместе: тесты лежат в памяти
 const MAX_QUIZ_Q = 200;         // максимум вопросов
 const MAX_SQL_PART = 600000;    // максимум символов в скрипте одной таблицы
 const MAX_SQL_TOTAL = 2000000;  // максимум символов во всех таблицах комнаты
@@ -133,6 +134,19 @@ app.get('/media/:code/:name', (req, res) => {
   }
   res.setHeader('Content-Length', size);
   res.end(f.buf);
+});
+
+// картинки SVG из текста теста. Имя — хеш содержимого: картинку будущего вопроса или пояснения не угадать
+app.get('/quiz-img/:code/:name', (req, res) => {
+  const room = rooms.get(String(req.params.code));
+  const buf = room && room.quiz.img.get(req.params.name);
+  if (!buf) return res.status(404).type('text/plain').send('Картинка не найдена');
+  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'private, max-age=86400, immutable');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:");
+  res.send(buf);
 });
 
 // ошибки (например, файл больше лимита) — понятным JSON, а не HTML-страницей
@@ -262,7 +276,7 @@ function pushBoard(room) {
 // ---------------------------------------------------------------- тест (квиз)
 function newQuiz() {
   return { text: '', questions: [], errors: [], idx: -1, phase: 'idle', openedAt: 0, limitSec: 0, endsAt: 0,
-    blind: false, lb: false, answers: new Map(), results: {} };
+    blind: false, lb: false, answers: new Map(), results: {}, img: new Map() };
 }
 function quizQ(room) { const z = room.quiz; return z.idx >= 0 ? z.questions[z.idx] : null; }
 
@@ -444,10 +458,22 @@ wss.on('connection', (ws) => {
           if (s.ws) send(s.ws, { type: 'mode', mode });
         }
       } else if (msg.type === 'quiz_load') {
-        const text = String(msg.text || '').slice(0, MAX_QUIZ_TEXT);
+        const text = String(msg.text || '');
+        let all = text.length;
+        for (const x of rooms.values()) if (x !== room) all += x.quiz.text.length;
+        if (text.length > MAX_QUIZ_TEXT || all > MAX_QUIZ_SERVER) {
+          send(ws, { type: 'quiz_error', error: text.length > MAX_QUIZ_TEXT ? 'Тест слишком большой. Упростите картинки SVG или разделите тест на части' : 'На сервере закончилось место для тестов. Попробуйте позже' });
+          return;
+        }
         const r = Quiz.parseTest(text);
         const z = newQuiz();
         z.text = text; z.questions = r.questions.slice(0, MAX_QUIZ_Q); z.errors = r.errors;
+        const urls = r.images.map((p) => {
+          const buf = Buffer.from(p.svg), name = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 20) + '-' + p.w + 'x' + p.h + '.svg';
+          z.img.set(name, buf);
+          return '/quiz-img/' + room.code + '/' + name;
+        });
+        for (const q of z.questions) Quiz.mapImages(q, (n) => urls[n]);
         z.limitSec = room.quiz.limitSec; z.blind = false;
         room.quiz = z;
         toTeachers(room, quizSetMsg(room));

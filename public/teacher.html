@@ -874,6 +874,8 @@
         renderAll(); updateLock();
       } else if (m.type === 'quiz_set') {
         quizT().setQuestions(m);
+      } else if (m.type === 'quiz_error') {
+        alert(LTT.msg(m.error));
       } else if (m.type === 'quiz') {
         quizT().update(m);
       } else if (m.type === 'quiz_progress') {
@@ -1154,7 +1156,13 @@
   function quizT() {
     return quizObj || (quizObj = LTQuizUI.teacher({
       root: $('quizView'), send: (o) => ws.send(JSON.stringify(o)),
-      mediaBase: () => '/media/' + room.code + '/'
+      mediaBase: () => '/media/' + room.code + '/',
+      upload: async (name, body) => {
+        const r = await fetch('/media/' + room.code + '/' + name, { method: 'PUT', headers: { 'x-teacher-key': room.key }, body });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(LTT.msg(j.error) || LTT('ошибка загрузки (') + r.status + ')');
+        return j.name;
+      }
     }));
   }
   function layout() {

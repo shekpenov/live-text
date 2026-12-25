@@ -245,34 +245,119 @@
       LTT('4. Выберите верные утверждения о сетях'),
       LTT('A) IPv4-адрес состоит из 32 бит'), LTT('B) Порт HTTP по умолчанию 25'), LTT('C) DNS переводит имена в адреса'),
       LTT('D) TCP не гарантирует доставку'), LTT('E) HTTPS шифрует трафик'), LTT('F) MAC-адрес есть только у роутеров'),
-      LTT('Правильный ответ: A, C, E')
+      LTT('Правильный ответ: A, C, E'), '',
+      LTT('5. Какая топология сети на рисунке'),
+      '<svg viewBox="0 0 200 130"><g stroke="#555" stroke-width="3"><path d="M100 65 35 25M100 65 165 25M100 65 35 105M100 65 165 105"/></g><g fill="#3f8fc4"><circle cx="35" cy="25" r="14"/><circle cx="165" cy="25" r="14"/><circle cx="35" cy="105" r="14"/><circle cx="165" cy="105" r="14"/></g><rect x="80" y="47" width="40" height="36" rx="5" fill="#d8433f"/></svg>',
+      LTT('A) Шина'), LTT('B) Звезда'), LTT('C) Кольцо'), LTT('D) Дерево'),
+      LTT('Правильный ответ: B')
     ].join('\n');
 
     var dlg = el('div', 'qt-dlg hidden');
     dlg.innerHTML = '<div class="qt-dbox"><div class="qt-dh"><b>' + LTT('Загрузить тест') + '</b><button class="ibtn sm qd-x" title="' + LTT('Закрыть') + '">✕</button></div>' +
       '<div class="qt-dtxt">' + LTT('Вставьте тест в формате: номер и текст вопроса, варианты <code>A) …</code>, строка <code>Правильный ответ: B</code>. ') +
       LTT('Соответствие: пункты <code>1) …</code> <code>2) …</code>, затем варианты и ответ <code>1-A, 2-C</code>. Несколько ответов: <code>A, C, E</code>. ') +
-      LTT('В вопросе можно использовать код в ``` ```, таблицы <code>| a | b |</code> и картинки <code>![](имя.png)</code> (загрузите картинку в «Файлы»).') + '</div>' +
+      LTT('В вопросе можно использовать код в ``` ``` и таблицы <code>| a | b |</code>. <b>Картинка</b>: вставьте код <code>&lt;svg …&gt;…&lt;/svg&gt;</code> под текстом вопроса, в вариант или в пояснение. Фото добавьте кнопкой, перетащите сюда или вставьте через Ctrl+V.') + '</div>' +
       '<textarea class="qd-ta" spellcheck="false" placeholder="' + LTT('Вставьте текст теста…') + '"></textarea>' +
       '<div class="qd-res"></div>' +
-      '<div class="qt-df"><button class="tb sm qd-sample">' + LTT('Вставить пример формата') + '</button><span class="spacer"></span><button class="tb sm qd-check">' + LTT('Проверить') + '</button><button class="tb ok sm qd-go">' + LTT('Загрузить в комнату') + '</button></div></div>';
+      '<div class="qt-df"><button class="tb sm qd-sample">' + LTT('Вставить пример формата') + '</button><button class="tb sm qd-pic-add" title="' + LTT('SVG вставится кодом, фото загрузится в комнату. Поставьте курсор туда, где нужна картинка') + '">' + LTT('Добавить картинку') + '</button><input type="file" class="hidden qd-file" multiple accept="image/*,.svg"><span class="spacer"></span><button class="tb sm qd-check">' + LTT('Проверить') + '</button><button class="tb ok sm qd-go">' + LTT('Загрузить в комнату') + '</button></div></div>';
     root.appendChild(dlg);
     var ta = dlg.querySelector('.qd-ta'), resBox = dlg.querySelector('.qd-res');
+    var bad = 0, liveT = 0;
     function check() {
+      clearTimeout(liveT);
       var r = Q.parseTest(ta.value), n = { single: 0, match: 0, multi: 0 };
       r.questions.forEach(function (q) { n[q.type]++; });
       resBox.textContent = '';
       var s = el('div', 'qd-sum', LTT('Найдено вопросов: ') + r.questions.length + ' (ABCD: ' + n.single + LTT(', соответствие: ') + n.match + LTT(', несколько ответов: ') + n.multi + ')');
       resBox.appendChild(s);
       r.errors.forEach(function (e) { resBox.appendChild(el('div', 'qd-err' + (e.warn ? ' warn' : ''), (e.warn ? '⚠ ' : '✗ ') + LTT('Вопрос ') + e.n + ': ' + LTT.msg(e.msg))); });
+      // миниатюры: видно, какая картинка попала в какой вопрос
+      bad = 0;
+      var pics = el('div', 'qd-pics');
+      r.questions.forEach(function (q) {
+        var box = el('div'), label = LTT('Вопрос ') + q.n;
+        Q.render(box, [q.text].concat(q.items.concat(q.options).map(function (o) { return o.text; }), q.explain).join('\n'), { mediaBase: base(), images: r.images });
+        box.querySelectorAll('img').forEach(function (im) {
+          var p = el('div', 'qd-pic'), i = r.images.findIndex(function (x) { return Q.svgUrl(x) === im.getAttribute('src'); });
+          im.removeAttribute('style'); im.className = ''; p.appendChild(im); p.appendChild(el('span', '', label)); pics.appendChild(p);
+          var fail = function () { p.classList.add('bad'); p.lastChild.textContent = label + ': ' + LTT('не открывается'); };
+          im.onerror = fail;
+          if (i >= 0 && new DOMParser().parseFromString(r.images[i].svg, 'image/svg+xml').querySelector('parsererror')) {
+            bad++; fail(); resBox.appendChild(el('div', 'qd-err', '✗ ' + label + ': ' + LTT('в коде SVG ошибка, картинка не откроется. Скопируйте код целиком ещё раз')));
+          }
+        });
+      });
+      if (pics.firstChild) resBox.appendChild(pics);
       return r;
     }
+    ta.addEventListener('input', function () { clearTimeout(liveT); liveT = setTimeout(check, 700); });
+
+    // ---- добавление картинок: SVG — кодом в текст, фото — файлом в комнату
+    function note(t, err) { var n = resBox.querySelector('.qd-note') || resBox.insertBefore(el('div'), resBox.firstChild); n.className = 'qd-note ' + (err ? 'qd-err' : 'qd-sum'); n.textContent = t; }
+    function insertPic(code) {
+      var v = ta.value, at = ta.selectionEnd, a = v.lastIndexOf('\n', at - 1) + 1, b = v.indexOf('\n', at); if (b < 0) b = v.length;
+      var line = v.slice(a, b), t;
+      if (!line.trim()) t = code; // пустая строка
+      else if (/^\s*\S{1,3}[).]\s*$/.test(line)) t = ' ' + code; // «A)» без текста — картинка и есть вариант
+      else t = '\n' + code;
+      ta.focus(); ta.setRangeText(t, b, b, 'end'); 
+    }
+    // фото с телефона весит 5–10 МБ: уменьшаем до 1600 px, чтобы у класса открывалось быстро
+    function shrink(file) {
+      var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      return new Promise(function (ok, no) {
+        var im = new Image(), u = URL.createObjectURL(file);
+        im.onerror = function () { URL.revokeObjectURL(u); no(new Error(LTT('файл не похож на картинку'))); };
+        im.onload = function () {
+          URL.revokeObjectURL(u);
+          var k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
+          var name = function (ext) { return 'foto_' + id + '-' + w + 'x' + h + '.' + ext; };
+          if (file.type === 'image/gif') { ok({ body: file, name: name('gif') }); return; } // анимацию не трогаем
+          var c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h);
+          c.toBlob(function (b) {
+            var ext = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' };
+            var use = b && (b.size < file.size || k < 1 || !ext[file.type]) ? b : file;
+            ok({ body: use, name: name(ext[use.type] || 'png') });
+          }, 'image/webp', 0.86);
+        };
+        im.src = u;
+      });
+    }
+    async function addPics(files) {
+      for (var i = 0; i < files.length; i++) {
+        var f = files[i];
+        try {
+          if (f.type === 'image/svg+xml' || /\.svg$/i.test(f.name)) {
+            var s = await f.text(), m = /<svg[\s\S]*<\/svg\s*>/i.exec(s);
+            if (!m) throw new Error(LTT('в файле нет кода SVG'));
+            insertPic(m[0].replace(/<!--[\s\S]*?-->/g, '').replace(/\n\s*\n+/g, '\n'));
+          } else {
+            note(LTT('Загрузка «') + f.name + '»…');
+            var p = await shrink(f);
+            insertPic('![](' + (await cfg.upload(p.name, p.body)) + ')');
+          }
+          check();
+        } catch (e) { check(); note('«' + f.name + '»: ' + e.message, true); return; }
+      }
+    }
+    var file = dlg.querySelector('.qd-file'), dbox = dlg.querySelector('.qt-dbox');
+    dlg.querySelector('.qd-pic-add').onclick = function () { file.click(); };
+    file.onchange = function () { var fs = [].slice.call(file.files); file.value = ''; addPics(fs); };
+    function pics(dt) { return [].slice.call(dt.files || []).filter(function (f) { return /^image\//.test(f.type) || /\.svg$/i.test(f.name); }); }
+    ta.addEventListener('paste', function (e) {
+      if (e.clipboardData.getData('text/plain')) return; // обычный текст, в том числе из Word
+      var fs = pics(e.clipboardData); if (fs.length) { e.preventDefault(); addPics(fs); }
+    });
+    dbox.addEventListener('dragover', function (e) { if ([].indexOf.call(e.dataTransfer.types, 'Files') >= 0) { e.preventDefault(); dbox.classList.add('over'); } });
+    dbox.addEventListener('dragleave', function () { dbox.classList.remove('over'); });
+    dbox.addEventListener('drop', function (e) { dbox.classList.remove('over'); if (e.dataTransfer.files.length) { e.preventDefault(); addPics(pics(e.dataTransfer)); } });
     dlg.querySelector('.qd-x').onclick = function () { dlg.classList.add('hidden'); };
     dlg.querySelector('.qd-sample').onclick = function () { ta.value = SAMPLE; check(); };
     dlg.querySelector('.qd-check').onclick = check;
     dlg.querySelector('.qd-go').onclick = function () {
       var r = check();
-      if (!r.questions.length) return;
+      if (!r.questions.length || bad) return;
+      if (ta.value.length > Q.MAX_TEXT) { note(LTT.msg('Тест слишком большой. Упростите картинки SVG или разделите тест на части'), true); return; }
       if (T.msg && T.msg.phase !== 'idle' && !confirm(LTT('Текущий тест и набранные баллы будут заменены. Продолжить?'))) return;
       cfg.send({ type: 'quiz_load', text: ta.value }); dlg.classList.add('hidden');
     };
@@ -321,7 +406,7 @@
         if (i === T.sel) b.className += ' sel';
         if (m && i === m.idx) b.className += m.phase === 'open' ? ' live' : ' done';
         else if (m && m.done && m.done[q.id] !== undefined) b.className += ' done';
-        b.title = q.text.replace(/\s+/g, ' ').slice(0, 80);
+        b.title = q.text.replace(/!\[[^\]]*\]\([^)]*\)/g, LTT('[картинка]')).replace(/\s+/g, ' ').slice(0, 80);
         b.onclick = function () { T.sel = i; draw(); };
         nav.appendChild(b);
       });
