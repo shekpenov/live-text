@@ -11,7 +11,7 @@
     'function S(x){try{if(x instanceof Error)return x.stack||x.message;return typeof x==="object"?JSON.stringify(x):String(x)}catch(e){return String(x)}}' +
     'function P(t,m){try{parent.postMessage({lt:1,t:t,m:m},"*")}catch(e){}}' +
     '["log","info","warn","error"].forEach(function(k){var o=console[k];console[k]=function(){P(k,Array.prototype.map.call(arguments,S).join(" "));try{o.apply(console,arguments)}catch(e){}}});' +
-    'window.addEventListener("error",function(e){var l=e.lineno&&e.lineno>OFF?e.lineno-OFF:0;P("error",e.message+(l?" (строка "+l+")":""))});' +
+    'window.addEventListener("error",function(e){var l=e.lineno&&e.lineno>OFF?e.lineno-OFF:0;P("error",e.message+(l?" (' + LTT('строка') + ' "+l+")":""))});' +
     'window.addEventListener("unhandledrejection",function(e){P("error","Promise: "+((e.reason&&e.reason.message)||e.reason))});' +
     '})();';
 
@@ -20,7 +20,7 @@
   // дольше ~1.5 с, он прерывается ошибкой, и страница ученика не зависает.
   var LOOP_SRC =
     'var __lt=0,__ls=0,__ll=0;function __ltl(){if(++__lt%500)return;var n=Date.now();if(n-__ll>300)__ls=n;__ll=n;' +
-    'if(n-__ls>1500){__lt=0;__ls=n;throw new Error("Цикл выполняется слишком долго (возможно, бесконечный). Выполнение остановлено")}}';
+    'if(n-__ls>1500){__lt=0;__ls=n;throw new Error("' + LTT('Цикл выполняется слишком долго (возможно, бесконечный). Выполнение остановлено') + '")}}';
 
   function isId(c) { return /[A-Za-z0-9_$]/.test(c); }
 

@@ -1,0 +1,186 @@
+/* Страница ученика в виде школьной тетради (тёмная тема — школьная доска).
+   Действует при классе nb на body (index.html); mode-quiz — открыт режим «Тест».
+   Панель учителя этот файл не подключает. */
+body.nb {
+  --bg:#dce3d8; --card:#fffefa; --text:#20264d; --muted:#5f6682;
+  --line:#b9c8dd; --line2:#d8e1ee; --soft:#f4f6fa; --soft2:#e8ecf3; --accent-soft:#e7eaf8;
+  --accent:#2f3f9e; --accent-text:#2f3f9e; --danger:#bf2d29; --ok:#23794b; --okfg:#1d6840;
+  --on-accent:#fffefa; --cell:#e9eff7; --margin:#e58f88; --mark:#fff0a3; --pressed:#d3d9e6;
+  --cover:#3d7a5a; --cover2:#2f6348; --cover-text:#f3f7ee; --shadow:0 1px 2px rgba(32,38,77,.18);
+  --term-bg:#f4f6fa; --term-fg:#20264d; --term-err:#bf2d29; --term-usr:#1d6840; --term-bd:#b9c8dd;
+  --ed:#fffefa; --gut:#f4f6fa; --sel:#d5dcf5;
+  --display:"Sitka Heading","Cambria","Noto Serif","PT Serif",Georgia,serif;
+}
+:root[data-theme="dark"] body.nb {
+  --bg:#131b17; --card:#1f2e27; --text:#eef1e6; --muted:#a9b9ae;
+  --line:#4a6055; --line2:#34473d; --soft:#263830; --soft2:#2d4037; --accent-soft:#394230;
+  --accent:#f2d66c; --accent-text:#f2d66c; --danger:#ff9d8f; --ok:#8dd6a4; --okfg:#8dd6a4;
+  --on-accent:#1f2e27; --cell:#24352d; --margin:#8a5650; --mark:#4b4a26; --pressed:#3c5348;
+  --cover:#28503d; --cover2:#1e3d2f; --cover-text:#e4ecdf; --shadow:0 1px 2px rgba(0,0,0,.5);
+  --term-bg:#18231e; --term-fg:#eef1e6; --term-err:#ff9d8f; --term-usr:#8dd6a4; --term-bd:#4a6055;
+  --ed:#1a2620; --gut:#1f2e27; --sel:#3d5a4b;
+}
+.nb :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+/* ---------- вход: обложка тетради ---------- */
+.nb #join { width:100%; max-width:430px; min-height:580px; margin:3vh auto 0; padding:84px 30px 40px 52px; border-radius:3px 10px 10px 3px; background:linear-gradient(90deg, var(--cover2) 0 22px, var(--cover) 22px); box-shadow:var(--shadow); }
+/* скрепки на корешке */
+.nb #join::before, .nb #join::after { content:""; position:absolute; left:9px; width:3px; height:34px; border-radius:2px; background:#c9d0cb; }
+.nb #join::before { top:22%; } .nb #join::after { bottom:22%; }
+.nb .cover-label { padding:24px 24px 20px; background:var(--card); border-radius:2px; box-shadow:inset 0 0 0 5px var(--card), inset 0 0 0 6px var(--line); }
+.nb .cover-label h1 { margin:0 0 20px; font:700 30px/1.15 var(--display); text-align:center; text-wrap:balance; }
+.nb .cover-label label { margin:16px 0 0; font-size:14px; }
+.nb .cover-label input[type=text] { padding:6px 2px; border:0; border-bottom:2px solid var(--line); border-radius:0; background:none; color:var(--text); font-size:20px; font-weight:600; }
+.nb .cover-label input[type=text]:focus { border-bottom-color:var(--accent); outline:none; }
+.nb .cover-label input::placeholder { color:var(--muted); opacity:.55; font-weight:400; }
+.nb #code { font-size:30px; letter-spacing:.3em; font-variant-numeric:tabular-nums; }
+.nb #joinBtn { margin-top:24px; border-radius:5px; background:var(--accent); color:var(--on-accent); font-weight:700; }
+.nb .err { margin-top:8px; text-align:center; font-weight:600; }
+.nb #join .themefloat, .nb #join .langsw { background:var(--cover2); color:var(--cover-text); }
+.nb #join .langsw button[type] { color:var(--cover-text); }
+.nb #join .langsw button[aria-pressed="true"] { background:var(--card); color:var(--text); }
+
+/* ---------- лист теста ---------- */
+.nb.mode-quiz #work { max-width:880px; }
+.nb #work { margin:0 auto; padding:0; border-radius:3px; box-shadow:var(--shadow); }
+.nb .topbar { margin:0; padding:12px 18px; border-bottom:1px solid var(--line); }
+.nb .topbar .ibtn, .nb .topbar .tb, .nb .langsw { border-radius:5px; }
+.nb .langsw button[type] { border-radius:3px; }
+.nb .topbar .tb.ok, .nb .topbar .bdg { color:var(--on-accent); }
+.nb .topbar .tb.ok.on { color:var(--text); }
+.nb .tchip { border-radius:5px; }
+.nb .taskbar, .nb .lock, .nb #tbanner { margin:12px 18px; border-radius:4px; }
+.nb .taskbar { border:1px solid var(--line); }
+/* клетка и красные поля */
+.nb #quizPane { --m:64px; background:
+  linear-gradient(90deg, transparent calc(var(--m) - 1px), var(--margin) calc(var(--m) - 1px) calc(var(--m) + 1px), transparent calc(var(--m) + 1px)),
+  linear-gradient(var(--cell) 1px, transparent 1px) 0 0 / 100% 22px,
+  linear-gradient(90deg, var(--cell) 1px, transparent 1px) 0 0 / 22px 100%; }
+.nb .q-wrap { max-width:none; margin:0; gap:0; padding:22px 26px 34px calc(var(--m) + 20px); }
+.nb .q-head { gap:4px 14px; align-items:baseline; margin-bottom:22px; }
+.nb .q-badge { padding:0; background:none; color:var(--text); font:700 26px/1.2 var(--display); }
+.nb .q-me { font-variant-numeric:tabular-nums; }
+.nb .q-timer { display:inline-flex; align-items:center; gap:6px; align-self:center; }
+.nb .q-wait { padding:70px 0; text-align:left; color:var(--text); font:400 24px/1.35 var(--display); text-wrap:balance; }
+.nb .q-card { padding:0; gap:14px; border:0; border-radius:0; background:none; box-shadow:none; }
+.nb .q-type { text-transform:none; letter-spacing:0; font-weight:400; font-size:14px; }
+.nb .q-qt { margin-top:-8px; font-size:21px; line-height:1.45; }
+.nb .q-qt > :first-child { margin-top:0; }
+
+/* варианты: строка тетради, букву обводят ручкой */
+.nb .q-opts { gap:0; border-top:1px solid var(--line); }
+.nb .q-opt { min-height:56px; padding:8px 4px; gap:14px; border:0; border-bottom:1px solid var(--line); border-radius:0; background:none; overflow:visible; }
+.nb .q-opt[role=button]:hover { background:var(--soft); }
+.nb .q-k { width:38px; height:38px; border:1.5px solid var(--line); border-radius:50%; background:var(--card); color:var(--text); font-size:17px; }
+.nb .q-opt[role=button]:hover .q-k { border-color:var(--accent); }
+.nb .q-opt.sel, .nb .q-opt.right, .nb .q-opt.wrong { background:none; }
+.nb .q-opt[role=button].sel { background:var(--accent-soft); }
+.nb .q-opt.sel .q-k { border:3px solid var(--accent); border-radius:47% 53% 56% 44% / 55% 46% 54% 45%; color:var(--accent-text); transform:rotate(-6deg); }
+.nb .q-opt.right .q-k { border-color:var(--ok); color:var(--ok); }
+.nb .q-opt.wrong .q-k { border-color:var(--danger); color:var(--danger); }
+.nb .q-opt.right .q-ot { font-weight:700; }
+.nb .q-bar { top:auto; bottom:-2px; height:3px; background:var(--muted); }
+.nb .q-opt.right .q-bar { background:var(--ok); }
+.nb .q-opt.wrong .q-bar { background:var(--danger); }
+/* отметка учителя — на полях */
+.nb .q-opt > .q-mark { position:absolute; left:calc(-20px - var(--m)); width:var(--m); text-align:center; font-size:28px; line-height:1; }
+
+/* соответствие */
+.nb .q-match { gap:0; border-top:1px solid var(--line); }
+.nb .q-mrow { padding:10px 4px; border:0; border-bottom:1px solid var(--line); border-radius:0; background:none; }
+.nb .q-chip { min-width:46px; height:46px; border:1.5px solid var(--line); border-radius:4px; }
+.nb .q-chip.sel { color:var(--on-accent); }
+.nb .q-chip.right { background:var(--ok); border-color:var(--ok); color:var(--on-accent); }
+.nb .q-chip.wrong { background:var(--danger); border-color:var(--danger); color:var(--on-accent); }
+.nb .q-legend { margin-top:14px; padding:0 4px; border:0; }
+
+.nb .q-status { padding:6px 0 0; background:none; color:var(--muted); font-size:17px; }
+.nb .q-status.ok { background:none; color:var(--ok); }
+.nb .q-status.part { background:none; color:var(--warnfg); }
+.nb .q-status.bad { background:none; color:var(--danger); }
+.nb .q-sum { margin-top:-8px; font-weight:400; }
+.nb .q-expl { padding:0; border:0; border-radius:0; background:none; }
+.nb .q-expl > b { font:700 18px/1.3 var(--display); }
+
+/* лидерборд: страница журнала */
+.nb .q-wrap > .q-lbcard { margin-top:38px; border:0; border-radius:0; background:none; box-shadow:none; overflow:visible; }
+.nb .q-lb-top { padding:0 0 8px; border-bottom:2px solid var(--text); background:none; }
+.nb .q-lb-title { font:700 22px/1.2 var(--display); }
+.nb table.q-lb td { border-top:0; border-bottom:1px solid var(--line); }
+.nb table.q-lb th { border-bottom:1px solid var(--line); }
+.nb table.q-lb .q-lb-rank { width:48px; padding-left:4px; text-align:left; }
+.nb table.q-lb .q-lb-pts { padding-right:6px; }
+.nb table.q-lb td.q-lb-rank.top { color:var(--text); font-weight:800; }
+.nb table.q-lb tr.q-lb-me td { background:var(--mark); color:var(--text); }
+
+@media (max-width: 800px) {
+  .nb .topbar { padding:10px; }
+}
+@media (max-width: 560px) {
+  .nb #join { min-height:0; margin-top:0; padding:72px 16px 32px 38px; }
+  .nb .cover-label { padding:22px 18px 16px; }
+  .nb #quizPane { --m:36px; }
+  .nb .q-wrap { padding:18px 12px 28px calc(var(--m) + 12px); }
+  .nb .q-opt > .q-mark { left:calc(-12px - var(--m)); font-size:24px; }
+  .nb .q-qt { font-size:19px; }
+  .nb table.q-lb .q-lb-rank { width:30px; }
+  .nb table.q-lb .q-lb-right { width:60px; }
+  .nb table.q-lb .q-lb-pts { width:56px; }
+  .nb table.q-lb td.q-lb-name { white-space:normal; overflow-wrap:anywhere; }
+  .nb .q-me { margin-left:0; flex-basis:100%; }
+}
+
+.nb input { font-family:inherit; }
+.nb .drawer:not(.open) { box-shadow:none; }
+
+/* ---------- режимы «Текст», Python, SQL, HTML ---------- */
+.nb #textPane, .nb #pyPane, .nb #sqlPane, .nb #htmlPane { padding:14px 18px 18px; }
+.nb .pt, .nb .conh { font-size:14px; font-weight:600; text-transform:none; letter-spacing:0; }
+.nb .tk-h { font-size:14px; text-transform:none; letter-spacing:0; }
+.nb .toolbar button { border-radius:5px; font-weight:600; }
+.nb #runBtn, .nb #sqlRunBtn { background:var(--ok); color:var(--on-accent); }
+.nb #stopBtn { background:var(--soft2); color:var(--danger); }
+
+/* редакторы и окна вывода */
+.nb #editorHost, .nb #sqlEditorHost, .nb .txthost, .nb .term, .nb .schema, .nb .sqlres, .nb .preview, .nb .con { border:1px solid var(--line); border-radius:3px; }
+.nb .edhost { border:1px solid var(--line); border-radius:0 3px 3px 3px; }
+.nb .CodeMirror, :root[data-theme="dark"] .nb .CodeMirror { background:var(--ed); color:var(--text); }
+.nb .CodeMirror-gutters, :root[data-theme="dark"] .nb .CodeMirror-gutters { background:var(--gut); border-right:2px solid var(--margin); }
+.nb .CodeMirror-linenumber, :root[data-theme="dark"] .nb .CodeMirror-linenumber { color:var(--muted); }
+.nb .CodeMirror .CodeMirror-selected, :root[data-theme="dark"] .nb .CodeMirror .CodeMirror-selected { background:var(--sel); }
+.nb .rt-wrap, .nb .rt-ok, .nb .rt-err, .nb .schema .serr { border-radius:3px; }
+.nb .tbltab, .nb .mini { border-radius:4px; }
+.nb .tbltab.active, .nb .mediapop button, .nb #mediaBtn em { background:var(--accent); color:var(--on-accent); }
+.nb .tbltab.active em { color:inherit; }
+.nb .mediapop, .nb .mediapop .mrow, .nb .mediapop button { border-radius:4px; }
+
+/* вкладки HTML / CSS / JS — как разделители в тетради */
+.nb .tab { border-radius:4px 4px 0 0; }
+.nb .tab.active { background:var(--accent); color:var(--on-accent); }
+
+/* «Текст»: лист в линейку, строки совпадают со строками текста при любом масштабе */
+.nb #textHost { --m:56px; border:1px solid var(--line); border-radius:3px; }
+.nb #textHost .CodeMirror-scroll { background:
+  linear-gradient(90deg, transparent calc(var(--m) - 1px), var(--margin) calc(var(--m) - 1px) calc(var(--m) + 1px), transparent calc(var(--m) + 1px)),
+  linear-gradient(transparent calc(1.5em - 1px), var(--line2) calc(1.5em - 1px)) 0 10px / 100% 1.5em local; }
+.nb #textHost pre.CodeMirror-line, .nb #textHost pre.CodeMirror-line-like { padding-left:calc(var(--m) + 14px); padding-right:16px; }
+.nb #textHost.locked-ed .CodeMirror { background:var(--soft2); }
+
+/* «Кто закончил», задание на телефоне, реакции */
+.nb .drawer .dh { font:700 20px/1.2 var(--display); }
+.nb .lbrow { border-radius:0; border-bottom:1px solid var(--line2); }
+.nb .lbrow.me { background:var(--mark); }
+.nb .rk, .nb .rk.r1, .nb .rk.r2, .nb .rk.r3 { background:none; color:var(--text); font-size:16px; }
+.nb .sheet { border-radius:4px 4px 0 0; }
+.nb .rxpop { border:1px solid var(--line); border-radius:5px; }
+
+@media (max-width: 800px) {
+  .nb #textPane, .nb #pyPane, .nb #sqlPane, .nb #htmlPane { padding:10px; }
+}
+@media (max-width: 560px) { .nb #textHost { --m:28px; } .nb #textHost pre.CodeMirror-line, .nb #textHost pre.CodeMirror-line-like { padding-left:calc(var(--m) + 10px); } }
+
+/* заголовки окон — в одну строку, кнопки не вылезают за край */
+.nb .pt { font-size:13px; }
+.nb .pt > span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.nb .prow { gap:6px; flex-wrap:wrap; }
+.nb .prow .mini { padding:5px 8px; }

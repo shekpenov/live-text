@@ -8,6 +8,8 @@ const CFG = self.PYODIDE_CFG || {
 };
 const MAX_OUT = 200000; // максимум символов вывода за один запуск
 
+const KZ = self.location.search === '?lang=kk'; // язык сообщений ученику
+
 let pyodide = null;
 let ctrl = null; // Int32Array на общей памяти: [0] флаг «ввод готов», [1] длина ввода в байтах
 let data = null; // Uint8Array на общей памяти: сами байты ввода
@@ -39,7 +41,7 @@ function emit(text, err) {
   total += text.length;
   if (total > MAX_OUT) {
     limitHit = true;
-    outBuf += '\n[вывод слишком большой, программа остановлена]\n';
+    outBuf += KZ ? '\n[нәтиже тым үлкен, бағдарлама тоқтатылды]\n' : '\n[вывод слишком большой, программа остановлена]\n';
     flush();
     throw new Error('output limit');
   }
@@ -50,7 +52,7 @@ function emit(text, err) {
 function jsInput(prompt) {
   flush();
   if (!ctrl) {
-    throw new Error('input() не работает в этом браузере. Откройте сайт в свежем Chrome, Edge, Firefox или Safari.');
+    throw new Error(KZ ? 'input() бұл браузерде жұмыс істемейді. Сайтты Chrome, Edge, Firefox немесе Safari соңғы нұсқасында ашыңыз.' : 'input() не работает в этом браузере. Откройте сайт в свежем Chrome, Edge, Firefox или Safari.');
   }
   Atomics.store(ctrl, 0, 0);
   postMessage({ type: 'input_request', prompt: String(prompt || '') });

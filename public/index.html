@@ -6,7 +6,9 @@
 <title>Урок</title>
 <link rel="stylesheet" href="/vendor/codemirror/codemirror.css">
 <link rel="stylesheet" href="/ui.css">
+<script src="/i18n.js"></script>
 <script src="/theme.js"></script>
+<script src="/windows.js"></script>
 <style>
   * { box-sizing: border-box; }
   body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
@@ -99,8 +101,6 @@
   #stopBtn { background:var(--danger); }
   #clrBtn { background:var(--soft2); color:var(--text); }
   .pystatus { font-size:13px; color:var(--muted); margin-left:6px; }
-  .split.o-rows { grid-template-columns:minmax(0,1fr) !important; grid-template-rows:repeat(var(--pn, 2), minmax(0, 1fr)); height:calc(100vh - 235px); height:calc(100dvh - 235px); min-height:480px; }
-  .split { display:grid; grid-template-columns:repeat(var(--pn, 2), minmax(0, 1fr)); gap:12px; height:70vh; min-height:360px; }
   .pane { display:flex; flex-direction:column; min-height:0; }
   .pt { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:5px; }
   #editorHost { flex:1; min-height:0; border:1.5px solid var(--line); border-radius:10px; overflow:hidden; }
@@ -113,7 +113,6 @@
   .pane { min-width:0; }
 
   /* Файлы от учителя */
-  #panePv { position:relative; }
   #mediaBtn em { font-style:normal; font-size:11px; background:var(--accent); color:#fff; border-radius:9px; padding:0 6px; margin-left:4px; }
   .mediapop { position:absolute; top:40px; right:8px; left:8px; max-width:420px; margin-left:auto; z-index:20; background:var(--card); border:1.5px solid var(--line); border-radius:12px; box-shadow:var(--shadow); padding:8px; max-height:60%; overflow:auto; }
   .mediapop .mnone { color:var(--muted); font-size:13px; padding:8px; }
@@ -183,8 +182,6 @@
 
   @media (max-width: 480px) { #handBtn span { display:none; } .toolbar button { padding:9px 12px; font-size:14px; } }
   @media (max-width: 800px) {
-    /* телефон: окна одно под другим */
-    .split { grid-template-columns:minmax(0,1fr); grid-template-rows:repeat(var(--pn, 2), minmax(0, 1fr)); height:82vh; height:82dvh; }
     .wrap { padding:8px; }
     .prow { flex-wrap:wrap; gap:6px; }
     .prow .grow { display:none; }
@@ -199,27 +196,33 @@
     .tbg .tb { flex:1; min-width:0; padding:0 8px; font-size:13px; }
     .tbg .tb span { overflow:hidden; text-overflow:ellipsis; }
     .card { padding:12px; }
+    .rxpop { right:auto; left:0; }
   }
 </style>
+<link rel="stylesheet" href="/student.css">
 </head>
-<body>
+<body class="nb">
 <div class="wrap">
 
   <div id="join" class="card">
     <button class="ibtn themefloat" id="themeBtn2" title="Светлая / тёмная тема"></button>
+    <div class="langsw langfloat"></div>
+    <div class="cover-label">
     <h1>Вход на урок</h1>
     <label for="code">Код комнаты</label>
     <input id="code" type="text" inputmode="numeric" maxlength="4" placeholder="1234" autocomplete="off">
     <label for="name">Ваше имя</label>
     <input id="name" type="text" maxlength="40" placeholder="Имя Фамилия" autocomplete="off">
     <button id="joinBtn">Войти</button>
-    <div class="err" id="err"></div>
+    <div class="err" id="err" role="alert"></div>
+    </div>
   </div>
 
   <div id="work" class="card hidden">
     <div class="topbar">
       <div class="who" id="who"></div>
       <button class="ibtn" id="themeBtn" title="Светлая / тёмная тема"></button>
+      <div class="langsw"></div>
       <div class="tchip hidden" id="tchip"><i data-i="clock"></i><span id="tval">00:00</span></div>
       <span class="dot" id="dot" title="Связь с сервером"></span><span class="sr" id="stText">подключено</span>
       <div class="tbg">
@@ -253,7 +256,6 @@
         <button id="clrBtn"><i data-i="trash"></i><span>Очистить вывод</span></button>
         <span class="pystatus" id="pyStatus"></span>
       </div>
-      <div class="restorebar hidden" id="restPy"></div>
       <div class="split" id="splitPy">
         <div class="pane" id="paneCode">
           <div class="pt"><span>Код (Ctrl+Enter — запуск)</span></div>
@@ -282,7 +284,6 @@
         <button id="sqlClrBtn"><i data-i="trash"></i><span>Очистить результат</span></button>
         <span class="pystatus" id="sqlStatus"></span>
       </div>
-      <div class="restorebar hidden" id="restSql"></div>
       <div class="split" id="splitSql">
         <div class="pane" id="paneSchema">
           <div class="pt"><span>Таблицы</span></div>
@@ -299,9 +300,11 @@
       </div>
     </div>
 
+    <!-- Режим «Тест» -->
+    <div id="quizPane" class="hidden"></div>
+
     <!-- Режим «HTML» -->
     <div id="htmlPane" class="hidden">
-      <div class="restorebar hidden" id="restHt"></div>
       <div class="split" id="splitHt">
         <div class="pane" id="paneEd">
           <div class="tabs" id="tabsRow">
@@ -338,6 +341,7 @@
   <div class="lbrows" id="board"></div>
 </aside>
 
+<script>LTT.page();</script>
 <script src="/vendor/codemirror/codemirror.js"></script>
 <script src="/vendor/codemirror/python.js"></script>
 <script src="/vendor/codemirror/sql.js"></script>
@@ -351,13 +355,15 @@
 <script src="/vendor/codemirror/closetag.js"></script>
 <script src="/preview.js"></script>
 <script src="/sqlrun.js"></script>
+<script src="/quiz-core.js"></script>
+<script src="/quiz-ui.js"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
   const ERR = {
-    room_not_found: 'Комната с таким кодом не найдена',
-    name_required: 'Введите имя',
-    room_full: 'В комнате нет мест'
+    room_not_found: LTT('Комната с таким кодом не найдена'),
+    name_required: LTT('Введите имя'),
+    room_full: LTT('В комнате нет мест')
   };
   const MAX_TERM = 20000;
 
@@ -375,6 +381,7 @@
   let scm = null;              // редактор CodeMirror (SQL)
 
   // --- Python ---
+  let winPy = null, winSql = null; // окна режимов
   let pyWorker = null;
   let pyReady = false;
   let pyState = 'idle';        // idle | running | input
@@ -388,7 +395,7 @@
 
   function setStatus(online) {
     $('dot').classList.toggle('off', !online);
-    $('stText').textContent = online ? 'подключено' : 'нет связи, переподключаюсь...';
+    $('stText').textContent = online ? LTT('подключено') : LTT('нет связи, переподключаюсь...');
   }
 
   // ---------- код / текст ----------
@@ -413,7 +420,7 @@
     if (ws && ws.readyState === 1) { ws.send(JSON.stringify({ type: 'text', text: getCode() })); unsent.text = false; }
   }
   // редактор для режима «Текст» (в CodeMirror, чтобы можно было выделять правки учителя)
-  const tcm = CodeMirror($('textHost'), { value: '', lineWrapping: true, placeholder: 'Пишите здесь...', spellcheck: true });
+  const tcm = CodeMirror($('textHost'), { value: '', mode: 'text/plain', lineWrapping: true, placeholder: LTT('Пишите здесь...'), spellcheck: true });
   tcm.getInputField().setAttribute('spellcheck', 'false');
   LT.zoom($('textHost'), { cm: tcm, key: 'text' });
   LT.zoom($('term'), { key: 'py-out' });
@@ -427,7 +434,7 @@
   let txtTimer = {};
   function sendTxt(k) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify({ type: 'txt', which: k, txt: xcms[k].getValue() })); unsent[k] = false; } }
   [['in', 'tinHost', 'input.txt', 'py-tin'], ['out', 'toutHost', 'output.txt', 'py-tout']].forEach(([k, host, name, zk]) => {
-    const c = CodeMirror($(host), { value: '', lineNumbers: true, lineWrapping: true, placeholder: 'Содержимое ' + name + '...', spellcheck: false });
+    const c = CodeMirror($(host), { value: '', lineNumbers: true, lineWrapping: true, placeholder: LTT('Содержимое ') + name + '...', spellcheck: false });
     xcms[k] = c;
     LT.zoom($(host), { cm: c, key: zk });
     c.on('change', () => { if (silent) return; unsent[k] = true; clearTimeout(txtTimer[k]); txtTimer[k] = setTimeout(() => sendTxt(k), 200); });
@@ -449,7 +456,7 @@
 
   // ---------- режимы ----------
   function setMode(m) {
-    if (m !== 'python' && m !== 'html' && m !== 'sql') m = 'text';
+    if (m !== 'python' && m !== 'html' && m !== 'sql' && m !== 'quiz') m = 'text';
     if (m === mode && $('work').dataset.init) return;
     $('work').dataset.init = '1';
     if (mode === 'python') {
@@ -462,7 +469,9 @@
     $('pyPane').classList.toggle('hidden', m !== 'python');
     $('sqlPane').classList.toggle('hidden', m !== 'sql');
     $('htmlPane').classList.toggle('hidden', m !== 'html');
+    $('quizPane').classList.toggle('hidden', m !== 'quiz');
     document.body.classList.toggle('wide', m !== 'text');
+    document.body.classList.toggle('mode-quiz', m === 'quiz');
     if (m === 'html') {
       initHtmlEditor();
       setTimeout(() => { hcm.refresh(); renderPreview(); }, 0);
@@ -584,14 +593,14 @@
       sab = null; ctrl = null; dataArr = null;
     }
     try {
-      pyWorker = new Worker('/py-worker.js', { type: 'module' });
+      pyWorker = new Worker('/py-worker.js' + (LTT.lang === 'kk' ? '?lang=kk' : ''), { type: 'module' });
     } catch (e) {
-      pyInitError = 'Ваш браузер не поддерживает запуск Python. Обновите браузер.';
+      pyInitError = LTT('Ваш браузер не поддерживает запуск Python. Обновите браузер.');
       refreshStatus();
       return;
     }
     pyWorker.onmessage = onPyMessage;
-    pyWorker.onerror = () => { pyInitError = 'Не удалось запустить Python. Обновите страницу.'; refreshStatus(); };
+    pyWorker.onerror = () => { pyInitError = LTT('Не удалось запустить Python. Обновите страницу.'); refreshStatus(); };
     pyWorker.postMessage({ type: 'init', sab });
     refreshStatus();
   }
@@ -611,11 +620,11 @@
       showInput();
     } else if (m.type === 'done') {
       if (m.error) appendOut((termText && !termText.endsWith('\n') ? '\n' : '') + m.error + '\n', 'err');
-      appendOut('\n[Программа завершена]\n', 'dim');
+      appendOut(LTT('\n[Программа завершена]\n'), 'dim');
       hideInput();
       setPyState('idle');
     } else if (m.type === 'init_error') {
-      pyInitError = 'Не удалось загрузить Python: ' + m.error;
+      pyInitError = LTT('Не удалось загрузить Python: ') + m.error;
       refreshStatus();
     }
   }
@@ -636,16 +645,17 @@
   function refreshStatus() {
     let t = '';
     if (pyInitError) t = pyInitError;
-    else if (!pyReady) t = 'Загрузка Python… (в первый раз до 30 секунд)';
-    else if (pyState === 'running') t = 'Выполняется…';
-    else if (pyState === 'input') t = 'Программа ждёт ввода — введите значение справа и нажмите Enter';
-    else t = locked ? 'Ввод заблокирован учителем' : 'Готово';
+    else if (!pyReady) t = LTT('Загрузка Python… (в первый раз до 30 секунд)');
+    else if (pyState === 'running') t = LTT('Выполняется…');
+    else if (pyState === 'input') t = LTT('Программа ждёт ввода — введите значение в окне «Вывод» и нажмите Enter');
+    else t = locked ? LTT('Ввод заблокирован учителем') : LTT('Готово');
     $('pyStatus').textContent = t;
   }
 
   function runCode() {
     if (!pyReady || pyState !== 'idle' || locked) return;
     clearTerm();
+    winPy.reveal('out');
     setPyState('running');
     pyWorker.postMessage({ type: 'run', code: getCode(), txt: txtVals() });
   }
@@ -654,7 +664,7 @@
     if (pyWorker) { pyWorker.terminate(); pyWorker = null; }
     pyReady = false;
     hideInput();
-    if (pyState !== 'idle') appendOut('\n[Остановлено]\n', 'dim');
+    if (pyState !== 'idle') appendOut(LTT('\n[Остановлено]\n'), 'dim');
     pyState = 'idle';
     updateButtons();
     scheduleOutput();
@@ -841,7 +851,7 @@
 
   // ---------- файлы от учителя ----------
   let media = [];
-  const mkind = (t) => (t.startsWith('image/') ? 'ФОТО' : t.startsWith('video/') ? 'ВИДЕО' : 'АУДИО');
+  const mkind = (t) => (t.startsWith('image/') ? LTT('ФОТО') : t.startsWith('video/') ? LTT('ВИДЕО') : LTT('АУДИО'));
   // src="имя.mp4" без пути → файл комнаты
   LTPreview.fix = (h) => h.replace(/(\s(?:src|poster|href)\s*=\s*)(["'])(?:\.\/)?([^"'\/:#?]+)\2/gi, (all, a, q, n) =>
     media.some((f) => f.name.toLowerCase() === n.toLowerCase()) ? a + q + '/media/' + state.code + '/' + n + q : all);
@@ -854,12 +864,12 @@
   function renderMedia() {
     const pop = $('mediaPop'); pop.textContent = '';
     $('mediaCnt').textContent = media.length; $('mediaCnt').classList.toggle('hidden', !media.length);
-    if (!media.length) { const d = document.createElement('div'); d.className = 'mnone'; d.textContent = 'Учитель пока не загрузил файлов.'; pop.appendChild(d); return; }
+    if (!media.length) { const d = document.createElement('div'); d.className = 'mnone'; d.textContent = LTT('Учитель пока не загрузил файлов.'); pop.appendChild(d); return; }
     media.forEach((f) => {
       const r = document.createElement('div'); r.className = 'mrow';
       const k = document.createElement('span'); k.className = 'kind'; k.textContent = mkind(f.type);
       const n = document.createElement('b'); n.textContent = f.name; n.title = f.name;
-      const b = document.createElement('button'); b.textContent = 'Вставить'; b.title = 'Вставить в HTML-код в место курсора';
+      const b = document.createElement('button'); b.textContent = LTT('Вставить'); b.title = LTT('Вставить в HTML-код в место курсора');
       b.onclick = () => {
         if (locked || !hcm) return;
         document.querySelector('.tab[data-tab="html"]').click();
@@ -894,13 +904,13 @@
     lastSchema = schema || [];
     const box = $('schemaBox');
     box.textContent = '';
-    (errors || []).forEach((e) => { const d = document.createElement('div'); d.className = 'serr'; d.textContent = 'Таблица «' + (e.name || '?') + '»: ' + e.error; box.appendChild(d); });
-    if (!lastSchema.length) { selTbl = null; const d = document.createElement('div'); d.className = 'none'; d.textContent = 'Таблиц пока нет. Создайте свою командой CREATE TABLE или дождитесь таблиц от учителя.'; box.appendChild(d); return; }
+    (errors || []).forEach((e) => { const d = document.createElement('div'); d.className = 'serr'; d.textContent = LTT('Таблица «') + (e.name || '?') + LTT('»: ') + e.error; box.appendChild(d); });
+    if (!lastSchema.length) { selTbl = null; const d = document.createElement('div'); d.className = 'none'; d.textContent = LTT('Таблиц пока нет. Создайте свою командой CREATE TABLE или дождитесь таблиц от учителя.'); box.appendChild(d); return; }
     if (!lastSchema.some((t) => t.name === selTbl)) selTbl = lastSchema[0].name;
     const tabs = document.createElement('div'); tabs.className = 'tbltabs';
     lastSchema.forEach((t) => {
       const b = document.createElement('button'); b.className = 'tbltab' + (t.name === selTbl ? ' active' : '');
-      b.title = t.type === 'view' ? 'Представление' : 'Показать данные таблицы';
+      b.title = t.type === 'view' ? LTT('Представление') : LTT('Показать данные таблицы');
       b.appendChild(document.createTextNode(t.name));
       if (t.count !== null && t.count !== undefined) { const c = document.createElement('em'); c.textContent = t.count; b.appendChild(c); }
       b.onclick = () => { selTbl = t.name; renderSchema(lastSchema, errors); };
@@ -915,10 +925,10 @@
   sqlDb.onSchema = (sc) => renderSchema(sc, sqlDb.errors);
   sqlDb.onError = (errs) => renderSchema(sqlDb.schema, errs);
   function sqlEnsure() {
-    sqlReady = false; updateButtons(); sqlStatus('Загрузка SQLite…');
+    sqlReady = false; updateButtons(); sqlStatus(LTT('Загрузка SQLite…'));
     return sqlDb.sync(sqlParts).then(() => {
       sqlReady = true; updateButtons();
-      sqlStatus(locked ? 'Ввод заблокирован учителем' : 'Готово');
+      sqlStatus(locked ? LTT('Ввод заблокирован учителем') : LTT('Готово'));
       if (!sqlDb.schema.length) renderSchema([], sqlDb.errors);
     });
   }
@@ -926,43 +936,44 @@
     if (sqlBusy || !sqlReady || locked || !scm) return;
     const q = scm.getValue();
     if (!q.trim()) return;
-    sqlBusy = true; updateButtons(); sqlStatus('Выполняется…');
+    winSql.reveal('out');
+    sqlBusy = true; updateButtons(); sqlStatus(LTT('Выполняется…'));
     const res = await sqlDb.exec(q);
     sqlBusy = false; updateButtons();
     LTSql.render($('sqlRes'), res);
     $('sqlRes').scrollTop = 0;
     sqlText = LTSql.toText(res).slice(0, 12000);
-    sqlStatus(res.error ? 'Ошибка' : 'Готово');
+    sqlStatus(res.error ? LTT('Ошибка') : LTT('Готово'));
     scheduleOutput();
   }
   $('sqlRunBtn').onclick = runSql;
   $('sqlClrBtn').onclick = () => { $('sqlRes').textContent = ''; sqlText = ''; scheduleOutput(); };
   $('sqlResetBtn').onclick = () => {
-    if (!confirm('Вернуть базу к исходным таблицам? Ваши изменения в таблицах пропадут.')) return;
-    sqlReady = false; updateButtons(); sqlStatus('Сброс базы…');
-    sqlDb.reset().then(() => { sqlReady = true; updateButtons(); sqlStatus('База возвращена к исходным таблицам'); });
+    if (!confirm(LTT('Вернуть базу к исходным таблицам? Ваши изменения в таблицах пропадут.'))) return;
+    sqlReady = false; updateButtons(); sqlStatus(LTT('Сброс базы…'));
+    sqlDb.reset().then(() => { sqlReady = true; updateButtons(); sqlStatus(LTT('База возвращена к исходным таблицам')); });
   };
 
   // ---------- рука и «Я всё» ----------
   let handUp = false, amDone = false;
   LT.hydrate();
-  LT.btn($('handBtn'), 'hand', 'Поднять руку'); LT.btn($('doneBtn'), 'check', 'Я закончил');
+  LT.btn($('handBtn'), 'hand', LTT('Поднять руку')); LT.btn($('doneBtn'), 'check', LTT('Я закончил'));
   function fmtMs(ms) { const t = Math.round(ms / 1000); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); }
   function setHand(v) {
     handUp = !!v;
     $('handBtn').classList.toggle('on', handUp);
-    LT.btn($('handBtn'), 'hand', handUp ? 'Опустить руку' : 'Поднять руку');
+    LT.btn($('handBtn'), 'hand', handUp ? LTT('Опустить руку') : LTT('Поднять руку'));
   }
   function setBoard(list) {
     list = list || [];
     amDone = list.some((x) => x.id === state.id);
     $('doneBtn').classList.toggle('on', amDone);
-    LT.btn($('doneBtn'), amDone ? 'undo' : 'check', amDone ? 'Я ещё не закончил' : 'Я закончил');
+    LT.btn($('doneBtn'), amDone ? 'undo' : 'check', amDone ? LTT('Я ещё не закончил') : LTT('Я закончил'));
     $('lbCount').textContent = list.length ? String(list.length) : '';
     const b = $('board');
     b.textContent = '';
     if (!list.length) {
-      const e = document.createElement('div'); e.className = 'lbempty'; e.textContent = 'Пока никто не закончил';
+      const e = document.createElement('div'); e.className = 'lbempty'; e.textContent = LTT('Пока никто не закончил');
       b.appendChild(e); return;
     }
     list.forEach((x, i) => {
@@ -988,7 +999,7 @@
     let txt, cls = '';
     if (timer.limitMs) {
       const left = timer.limitMs - el;
-      if (left <= 0) { txt = 'Время вышло'; cls = 'over'; }
+      if (left <= 0) { txt = LTT('Время вышло'); cls = 'over'; }
       else { txt = fmtMs(left); if (left < 60000) cls = 'warn'; }
     } else txt = fmtMs(el);
     chip.classList.remove('hidden', 'warn', 'over');
@@ -998,6 +1009,13 @@
   setInterval(tickTimer, 500);
   $('lbBtn').addEventListener('click', () => $('drawer').classList.toggle('open'));
   $('lbClose').addEventListener('click', () => $('drawer').classList.remove('open'));
+  let quizObj = null;
+  function quizUI() {
+    return quizObj || (quizObj = LTQuizUI.student({
+      root: $('quizPane'), send: (o) => wsSend(o), myId: () => state.id,
+      mediaBase: () => '/media/' + state.code + '/'
+    }));
+  }
   function wsSend(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
   $('handBtn').addEventListener('click', () => { setHand(!handUp); wsSend({ type: 'hand', hand: handUp }); });
   $('doneBtn').addEventListener('click', () => wsSend({ type: 'done', done: !amDone }));
@@ -1038,11 +1056,27 @@
     const left = Math.ceil((rxUntil - Date.now()) / 1000);
     const wait = left > 0;
     $('rxGrid').querySelectorAll('button').forEach((b) => { b.disabled = wait; });
-    $('rxNote').textContent = wait ? 'Слишком часто. Пауза ещё ' + left + ' с' : 'Реакцию увидят все';
+    $('rxNote').textContent = wait ? LTT('Слишком часто. Пауза ещё ') + left + LTT(' с') : LTT('Реакцию увидят все');
   }
   setInterval(rxTick, 500); rxTick();
   $('rxBtn').addEventListener('click', (e) => { e.stopPropagation(); $('rxPop').classList.toggle('hidden'); rxTick(); });
   document.addEventListener('click', (e) => { if (!e.target.closest('.rxwrap')) $('rxPop').classList.add('hidden'); });
+
+  // ---------- смена языка: страница перезагружается, поэтому сначала отправляем всё набранное ----------
+  LTT.guard = () => {
+    if (!joined) { try { sessionStorage.setItem('lt_join', JSON.stringify([$('code').value, $('name').value])); } catch (e) { /* без хранилища */ } return true; }
+    if (unsent.text) sendNow();
+    if (unsent.files) sendFiles();
+    ['in', 'out'].forEach((k) => { if (unsent[k]) sendTxt(k); });
+    if (unsent.text || unsent.files || unsent.in || unsent.out) { alert(LTT('Нет связи с сервером, последние изменения ещё не отправлены. Смените язык, когда связь появится.')); return false; }
+    if (mode === 'python' && pyState !== 'idle') return confirm(LTT('Программа выполняется и будет остановлена. Сменить язык?'));
+    if (mode === 'sql') return confirm(LTT('Страница обновится, и ваши изменения в таблицах базы пропадут. Сменить язык?'));
+    return true;
+  };
+  try {
+    const j = JSON.parse(sessionStorage.getItem('lt_join') || 'null'); sessionStorage.removeItem('lt_join');
+    if (j) { $('code').value = j[0]; $('name').value = j[1]; }
+  } catch (e) { /* без хранилища */ }
 
   // ---------- тема ----------
   function themeIcons() { ['themeBtn', 'themeBtn2'].forEach((id) => { $(id).innerHTML = LT.ic(LT.theme() === 'dark' ? 'sun' : 'moon'); }); }
@@ -1050,21 +1084,15 @@
   window.addEventListener('lt-theme', () => { themeIcons(); if (cm) cm.refresh(); if (scm) scm.refresh(); if (hcm) hcm.refresh(); tcm.refresh(); });
   themeIcons();
 
-  // ---------- окна: перетаскивание, стрелки, скрытие ----------
-  function refreshEditors() { setTimeout(() => { try { if (cm) cm.refresh(); xcms.in.refresh(); xcms.out.refresh(); if (scm) scm.refresh(); if (hcm) hcm.refresh(); } catch (e) { /* ещё не создан */ } }, 0); }
-  LT.panes($('splitPy'), { key: 'stu-py', restore: $('restPy'), onChange: refreshEditors, defaultHidden: ['tin', 'tout'], panes: [
-    { id: 'code', el: $('paneCode'), title: 'Код', slot: $('paneCode').querySelector('.pt') },
-    { id: 'out', el: $('paneOut'), title: 'Вывод', slot: $('paneOut').querySelector('.pt') },
-    { id: 'tin', el: $('paneTin'), title: 'input.txt', slot: $('paneTin').querySelector('.pt') },
-    { id: 'tout', el: $('paneTout'), title: 'output.txt', slot: $('paneTout').querySelector('.pt') }] });
-  LT.panes($('splitSql'), { key: 'stu-sql', restore: $('restSql'), onChange: refreshEditors,
-    template: (vis) => vis.map(() => 'minmax(0, 1fr)').join(' '), panes: [
-    { id: 'schema', el: $('paneSchema'), title: 'Таблицы', slot: $('paneSchema').querySelector('.pt') },
-    { id: 'code', el: $('paneSqlCode'), title: 'Запрос', slot: $('paneSqlCode').querySelector('.pt') },
-    { id: 'out', el: $('paneSqlOut'), title: 'Результат', slot: $('paneSqlOut').querySelector('.pt') }] });
-  LT.panes($('splitHt'), { key: 'stu-html', restore: $('restHt'), onChange: refreshEditors, panes: [
-    { id: 'ed', el: $('paneEd'), title: 'Код', slot: $('tabsRow') },
-    { id: 'pv', el: $('panePv'), title: 'Страница', slot: $('pvHead') }] });
+  // ---------- окна (windows.js): на компьютере — рабочий стол, на телефоне — вкладки ----------
+  function refreshEditors() { try { if (cm) cm.refresh(); xcms.in.refresh(); xcms.out.refresh(); if (scm) scm.refresh(); if (hcm) hcm.refresh(); } catch (e) { /* ещё не создан */ } }
+  const pane = (id, el, title, slot) => ({ id, el: $(el), title, slot: slot ? $(slot) : $(el).querySelector('.pt') });
+  winPy = LT.panes($('splitPy'), { key: 'stu-py', bottom: 30, onChange: refreshEditors, defaultHidden: ['tin', 'tout'], panes: [
+    pane('code', 'paneCode', LTT('Код')), pane('out', 'paneOut', LTT('Вывод')), pane('tin', 'paneTin', 'input.txt'), pane('tout', 'paneTout', 'output.txt')] });
+  winSql = LT.panes($('splitSql'), { key: 'stu-sql', bottom: 30, split: 0.34, onChange: refreshEditors, panes: [
+    pane('schema', 'paneSchema', LTT('Таблицы')), pane('code', 'paneSqlCode', LTT('Запрос')), pane('out', 'paneSqlOut', LTT('Результат'))] });
+  LT.panes($('splitHt'), { key: 'stu-html', bottom: 30, onChange: refreshEditors, panes: [
+    pane('ed', 'paneEd', LTT('Код'), 'tabsRow'), pane('pv', 'panePv', LTT('Страница'), 'pvHead')] });
 
   // ---------- связь с сервером ----------
   function connect() {
@@ -1074,7 +1102,12 @@
     };
     ws.onmessage = (e) => {
       const m = JSON.parse(e.data);
+      if (m.type === 'quiz') {
+        quizUI().update(m);
+        return;
+      }
       if (m.type === 'student_ready') {
+        if (m.quiz) quizUI().update(m.quiz);
         sqlParts = m.sql || [];
         media = m.media || []; renderMedia(); try { renderPreview(); } catch (e) {}
         state.id = m.id;
@@ -1082,7 +1115,7 @@
         joined = true;
         $('join').classList.add('hidden');
         $('work').classList.remove('hidden');
-        $('who').textContent = state.name + ' · комната ' + state.code;
+        $('who').textContent = state.name + LTT(' · комната ') + state.code;
         locked = !!m.locked;
         // не затираем то, что ученик успел набрать без связи: такой набор отправляем, иначе берём копию с сервера
         [['in', m.tin], ['out', m.tout]].forEach(([k, v]) => { if (typeof v === 'string') { if (unsent[k] || (!v && xcms[k].getValue())) sendTxt(k); else setTxt(k, v); } });
@@ -1111,7 +1144,7 @@
         media = m.media || []; renderMedia(); try { renderPreview(); } catch (e) {}
       } else if (m.type === 'sql') {
         sqlParts = m.sql || [];
-        if (mode === 'sql') sqlEnsure().then(() => sqlStatus('Учитель обновил таблицы'));
+        if (mode === 'sql') sqlEnsure().then(() => sqlStatus(LTT('Учитель обновил таблицы')));
       } else if (m.type === 'lock') {
         applyLock(m.locked);
       } else if (m.type === 'set_text') {
@@ -1137,11 +1170,11 @@
       } else if (m.type === 'kicked') {
         closedByKick = true;
         localStorage.removeItem('lt_student');
-        alert('Вас отключил учитель.');
+        alert(LTT('Вас отключил учитель.'));
         location.reload();
       } else if (m.type === 'error') {
         if (m.reason === 'room_not_found') localStorage.removeItem('lt_student');
-        $('err').textContent = ERR[m.reason] || 'Ошибка';
+        $('err').textContent = ERR[m.reason] || LTT('Ошибка');
         if (joined) location.reload();
         closedByKick = true;
         ws.close();
@@ -1160,8 +1193,8 @@
   function start() {
     const code = $('code').value.trim();
     const name = $('name').value.trim();
-    if (!/^\d{4}$/.test(code)) { $('err').textContent = 'Код — 4 цифры'; return; }
-    if (!name) { $('err').textContent = 'Введите имя'; return; }
+    if (!/^\d{4}$/.test(code)) { $('err').textContent = LTT('Код — 4 цифры'); return; }
+    if (!name) { $('err').textContent = LTT('Введите имя'); return; }
     $('err').textContent = '';
     state = { code, name, id: (state && state.code === code && state.name === name) ? state.id : null };
     closedByKick = false;

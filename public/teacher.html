@@ -6,7 +6,9 @@
 <title>Панель учителя</title>
 <link rel="stylesheet" href="/vendor/codemirror/codemirror.css">
 <link rel="stylesheet" href="/ui.css">
+<script src="/i18n.js"></script>
 <script src="/theme.js"></script>
+<script src="/windows.js"></script>
 <style>
   * { box-sizing: border-box; }
   body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
@@ -92,6 +94,7 @@
   .tx:empty::before { content:"—"; color:var(--muted); }
   .tm { background:var(--term-bg); color:var(--term-fg); border-top:1px solid var(--term-bd); padding:9px 12px; white-space:pre-wrap; word-break:break-word; font-size:calc(var(--fs, 15px) - 1px); line-height:1.4; overflow:auto; max-height:calc(var(--h, 320px) * .55); min-height:48px; border-radius:0 0 10px 10px; }
   .tm:empty::before { content:"(вывода нет)"; color:var(--muted); }
+  :root[lang="kk"] .tm:empty::before { content:"(нәтиже жоқ)"; }
   .empty { text-align:center; color:var(--muted); padding:70px 10px; }
   .empty b { color:var(--accent); font-size:20px; }
   .start { max-width:420px; margin:12vh auto; text-align:center; background:var(--card); padding:34px; border-radius:16px; box-shadow:0 2px 14px rgba(20,30,60,.1); }
@@ -209,7 +212,6 @@
     .lpane { flex:none; }
     .lpane .slist { display:flex; overflow-x:auto; flex:none; }
     .sitem { flex:none; }
-    .hcol { height:62vh; flex:none; }
     .modal.inline { height:80vh; }
   }
 
@@ -218,10 +220,8 @@
   .hview:not(.tp) .lpane { flex:none; }
   .hview:not(.tp) .lpane .slist { display:flex; flex-wrap:wrap; overflow:visible; flex:none; gap:6px; padding:8px 10px 10px; }
   .hview:not(.tp) .sitem { flex:none; min-width:150px; }
-  .hview:not(.tp) .hcol { flex:none; height:max(320px, calc((100vh - 260px) / 2)); }
 
   .lpane.in-side { flex:none; }
-  .lpane.in-side.pane-hidden { display:flex !important; }
   .lpane.in-side .pc { display:none; }
   .lpane.in-side .slist { display:flex; flex-direction:column; flex-wrap:nowrap; overflow:auto; max-height:min(300px, 34vh); padding:6px 8px 10px; gap:4px; }
   .lpane.in-side .sitem { min-width:0; }
@@ -282,12 +282,11 @@
   .tb.dsoft { color:var(--danger); }
 
   /* окно просмотра одного ученика */
-  .modal { position:fixed; inset:0; background:rgba(15,20,35,.55); z-index:20; display:flex; align-items:center; justify-content:center; padding:18px; }
-  .mbox { background:var(--card); border-radius:14px; width:min(1200px, 100%); height:min(86vh, 900px); display:flex; flex-direction:column; overflow:hidden; }
+  .modal { position:fixed; inset:var(--hh, 56px) 0 0; background:rgba(15,20,35,.55); z-index:20; display:flex; align-items:center; justify-content:center; padding:18px; }
+  .mbox { background:var(--card); border-radius:14px; width:min(1200px, 100%); height:min(100%, 900px); display:flex; flex-direction:column; overflow:hidden; }
   .mh { display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--line2); }
   .mh b { font-size:18px; }
   .mbody { flex:1; min-height:0; display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:12px; }
-  .mbody.single { grid-template-columns:1fr; }
   .mcol { display:flex; flex-direction:column; min-height:0; }
   .mt { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin-bottom:5px; }
   .mcode, .mterm { flex:1; min-height:0; overflow:auto; border-radius:10px; padding:14px; white-space:pre-wrap; word-break:break-word; font-size:17px; line-height:1.5; }
@@ -350,10 +349,11 @@
   #lockBtn { height:36px; padding:0 12px; }
   .hview:not(.tp) { display:grid !important; grid-template-columns:minmax(0, 1fr); }
   .hview:not(.tp) > .lpane { grid-column:1 / -1; }
-  .hview:not(.tp).o-cols { grid-template-columns:repeat(2, minmax(0, 1fr)); }
-  .hview:not(.tp).o-cols .hcol { height:calc(100vh - var(--hh, 56px) - 120px); min-height:360px; }
-  /* вид окна ученика (Python/SQL): рядом или друг под другом */
-  .mbody.rows { grid-template-columns:minmax(0, 1fr); grid-template-rows:none; grid-auto-rows:minmax(0, 1fr); }
+  /* окна «Код» и «Страница» видны только в режиме HTML */
+  .hview.tp > .hmain, .hview.tp > .winbar { display:none !important; }
+  .mbody { flex:1; min-height:0; margin:8px 8px 0; }
+  .mbox > .winbar { flex:none; padding:6px 8px; }
+  @media (max-width: 800px) { .mbody { margin:0 8px 8px; } .mbox > .winbar { margin:8px 8px 0; padding:0; } }
   .hview.hidden { display:none !important; }
   .tmt-wrap { overflow-x:auto; }
   .rtt { border-collapse:collapse; font-size:calc(var(--fs, 15px) - 1px); margin:2px 0 2px; }
@@ -370,7 +370,8 @@
 <body>
 
 <div id="start" class="start">
-  <h2 style="margin-top:0">Панель учителя</h2>
+  <div class="langsw"></div>
+  <h2>Панель учителя</h2>
   <p style="color:#6b7385">Создайте комнату, раздайте ученикам код и адрес сайта.</p>
   <button id="createBtn">Создать комнату</button>
   <div id="startErr" style="color:#d93b3b;margin-top:12px;font-size:14px"></div>
@@ -385,10 +386,10 @@
       <span class="rl">Адрес для учеников</span><span class="urlv" id="url"></span>
     </div>
     <div class="seg" id="modeSeg">
-      <button data-m="text">Текст</button><button data-m="python">Python</button><button data-m="sql">SQL</button><button data-m="html" title="HTML / CSS / JS">HTML</button>
+      <button data-m="text">Текст</button><button data-m="python">Python</button><button data-m="sql">SQL</button><button data-m="html" title="HTML / CSS / JS">HTML</button><button data-m="quiz" title="Тест / квиз">Тест</button>
     </div>
     <select id="modeSel" class="hidden">
-      <option value="text">Текст</option><option value="python">Python</option><option value="sql">SQL</option><option value="html">HTML / CSS / JS</option>
+      <option value="text">Текст</option><option value="python">Python</option><option value="sql">SQL</option><option value="html">HTML / CSS / JS</option><option value="quiz">Тест</option>
     </select>
     <div class="seg hidden" id="viewSeg">
       <button data-v="tiles" title="Плитки: все ученики сразу"><i data-i="grid"></i><span>Плитки</span></button>
@@ -408,11 +409,13 @@
     <span class="meta" id="count" title="Учеников в сети">0/0</span>
     <button id="lockBtn" class="tb pill" title="Блокировка ввода у всех учеников"></button>
     <button class="ibtn" id="themeBtn" title="Светлая / тёмная тема"></button>
+    <div class="langsw langwide"></div>
     <div class="menu" id="viewMenu">
       <button class="tb" id="viewBtn"><i data-i="sliders"></i><span>Вид</span><i data-i="down"></i></button>
       <div class="pop">
         <div class="mi"><span>Размер текста</span><span class="sz"><button class="ibtn sm" id="fsMinus" title="Меньше"><i data-i="minus"></i></button><button class="ibtn sm" id="fsPlus" title="Больше"><i data-i="plus"></i></button></span></div>
         <div class="mi" id="tileCtl"><span>Размер плиток</span><span class="sz"><button class="ibtn sm" id="wMinus" title="Меньше"><i data-i="minus"></i></button><button class="ibtn sm" id="wPlus" title="Больше"><i data-i="plus"></i></button></span></div>
+        <div class="mi"><span>Язык</span><span class="langsw"></span></div>
         <div class="mi link" id="rxToggle"><span>Реакции учеников</span><span class="sw" id="rxSw"></span></div>
       </div>
     </div>
@@ -428,8 +431,8 @@
   </header>
   <div class="layout" id="layout">
   <main class="content">
+    <div id="quizView" class="qt-root hidden"></div>
     <div id="grid" class="grid"></div>
-    <div class="restorebar hidden" id="restH"></div>
     <div id="hview" class="hview hidden">
       <div class="lpane" id="lpane">
         <div class="lhead"><span>Ученики</span></div>
@@ -514,12 +517,11 @@
       <span class="edhint hidden" id="mEdHint">ученик видит ваши правки</span>
       <span class="spacer"></span>
       <button class="tb sm" id="mEdit" title="Править ответ ученика: он увидит ваши изменения выделенными"></button>
-      <button class="ibtn sm" id="mOrient" title="Окна рядом / друг под другом"></button>
       <button class="tb sm" id="mClose">Закрыть (Esc)</button>
     </div>
     <div class="mbody" id="mBody">
-      <div class="mcol">
-        <div class="mt" id="mCodeT">Ответ</div>
+      <div class="mcol" id="mCodeCol">
+        <div class="mt prow" id="mCodeH"><span id="mCodeT">Ответ</span></div>
         <div class="mtabs hidden" id="mTabs">
           <button data-t="html" class="active">HTML</button><button data-t="css">CSS</button><button data-t="js">JS</button>
         </div>
@@ -527,7 +529,8 @@
         <div class="mcm hidden" id="mEd"></div>
       </div>
       <div class="mcol" id="mTermCol"><div class="mt prow"><span id="mTermT">Вывод программы</span><span class="grow"></span><button class="ibtn sm" id="mRunBtn" title="Запустить у себя на таблицах комнаты (ученик не увидит)"><i data-i="play"></i></button><button class="ibtn sm hidden" id="mBackBtn" title="Показать результат ученика"><i data-i="undo"></i></button></div><pre class="mterm" id="mTerm"></pre></div>
-      <div class="mcol hidden" id="mTxtCol"><div class="mt">input.txt</div><pre class="mterm" id="mTxtIn" style="flex:1 1 0"></pre><div class="mt" style="margin-top:8px">output.txt</div><pre class="mterm" id="mTxtOut" style="flex:1 1 0"></pre></div>
+      <div class="mcol hidden" id="mTxtCol"><div class="mt prow"><span>input.txt</span></div><pre class="mterm" id="mTxtIn" style="flex:1 1 0"></pre></div>
+      <div class="mcol hidden" id="mTxtCol2"><div class="mt prow"><span>output.txt</span></div><pre class="mterm" id="mTxtOut" style="flex:1 1 0"></pre></div>
       <div class="mcol hidden" id="mPrevCol">
         <div class="mt prow"><span>Страница</span><span class="grow"></span><span class="note hidden" id="mNote">снимок с JS</span><button class="tb sm" id="mJsBtn"><i data-i="play"></i><span>Запустить JS</span></button></div>
         <iframe id="mPrev" class="mprev" sandbox="" title="Страница ученика"></iframe>
@@ -559,6 +562,7 @@
   </div>
 </div>
 
+<script>LTT.page();</script>
 <script src="/vendor/codemirror/codemirror.js"></script>
 <script src="/vendor/codemirror/python.js"></script>
 <script src="/vendor/codemirror/sql.js"></script>
@@ -568,6 +572,8 @@
 <script src="/vendor/codemirror/htmlmixed.js"></script>
 <script src="/preview.js"></script>
 <script src="/sqlrun.js"></script>
+<script src="/quiz-core.js"></script>
+<script src="/quiz-ui.js"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -615,17 +621,17 @@
   function renderBar() {
     const hands = [...students.values()].filter((s) => s.hand).sort((a, b) => a.handAt - b.handAt);
     const hl = $('handsList'); hl.textContent = '';
-    if (!hands.length) hl.appendChild(empty('Никто не поднял руку'));
-    hands.forEach((s) => hl.appendChild(row('hand', s.name, '', 'hand', () => focusStudent(s.id), () => lowerHand(s.id), 'Опустить руку')));
+    if (!hands.length) hl.appendChild(empty(LTT('Никто не поднял руку')));
+    hands.forEach((s) => hl.appendChild(row('hand', s.name, '', 'hand', () => focusStudent(s.id), () => lowerHand(s.id), LTT('Опустить руку'))));
     const bl = $('boardList'); bl.textContent = '';
-    if (!board.length) bl.appendChild(empty('Пока никто не закончил'));
+    if (!board.length) bl.appendChild(empty(LTT('Пока никто не закончил')));
     board.forEach((x, i) => bl.appendChild(row(i + 1, x.name, x.ms == null ? '' : fmtMs(x.ms), '',
-      () => focusStudent(x.id), () => ws.send(JSON.stringify({ type: 'lb_remove', id: x.id })), 'Убрать из таблицы')));
+      () => focusStudent(x.id), () => ws.send(JSON.stringify({ type: 'lb_remove', id: x.id })), LTT('Убрать из таблицы'))));
     $('chHandsV').textContent = String(hands.length);
     $('chHands').classList.toggle('hot', hands.length > 0);
     $('chBoardV').textContent = String(board.length);
   }
-  $('lbReset').onclick = () => { if (confirm('Очистить таблицу лидеров? Таймер не изменится.')) ws.send(JSON.stringify({ type: 'lb_reset' })); };
+  $('lbReset').onclick = () => { if (confirm(LTT('Очистить таблицу лидеров? Таймер не изменится.'))) ws.send(JSON.stringify({ type: 'lb_reset' })); };
 
   // ---------- таймер: не запущен → идёт ⇄ пауза → время вышло ----------
   let timer = null; // {state, elapsed, limitMs, recv}
@@ -657,15 +663,15 @@
     let ms, cls = '', tag, tagCls = '', go, icon;
     if (st === 'idle') {
       const sec = document.activeElement === $('tmLimit') ? parseSec($('tmLimit').value) : dur / 1000;
-      ms = sec * 1000; tag = sec ? 'Не запущен' : 'Секундомер'; go = 'Старт'; icon = 'play';
+      ms = sec * 1000; tag = sec ? LTT('Не запущен') : LTT('Секундомер'); go = LTT('Старт'); icon = 'play';
     } else if (!dur) { // секундомер
-      ms = el; cls = st === 'running' ? 'run' : ''; tag = st === 'running' ? 'Идёт' : 'Пауза'; go = st === 'running' ? 'Пауза' : 'Продолжить'; icon = st === 'running' ? 'pause' : 'play';
+      ms = el; cls = st === 'running' ? 'run' : ''; tag = st === 'running' ? LTT('Идёт') : LTT('Пауза'); go = st === 'running' ? LTT('Пауза') : LTT('Продолжить'); icon = st === 'running' ? 'pause' : 'play';
     } else if (st === 'finished') {
-      ms = 0; cls = 'over'; tag = 'Время вышло'; tagCls = 'bad'; go = 'Заново'; icon = 'reset';
+      ms = 0; cls = 'over'; tag = LTT('Время вышло'); tagCls = 'bad'; go = LTT('Заново'); icon = 'reset';
     } else {
       ms = Math.max(0, dur - el);
       cls = ms < 60000 ? 'warn' : (st === 'running' ? 'run' : '');
-      tag = st === 'running' ? 'Идёт' : 'Пауза'; go = st === 'running' ? 'Пауза' : 'Продолжить'; icon = st === 'running' ? 'pause' : 'play';
+      tag = st === 'running' ? LTT('Идёт') : LTT('Пауза'); go = st === 'running' ? LTT('Пауза') : LTT('Продолжить'); icon = st === 'running' ? 'pause' : 'play';
     }
     const d = $('tmDisp');
     d.textContent = fmtMs(ms);
@@ -713,21 +719,12 @@
   }));
   document.addEventListener('click', (e) => { if (!e.target.closest('.menu .pop')) document.querySelectorAll('.menu.open').forEach((x) => x.classList.remove('open')); });
   document.querySelectorAll('.pop .link').forEach((l) => l.addEventListener('click', () => document.querySelectorAll('.menu.open').forEach((x) => x.classList.remove('open'))));
-  let mRows = false;
-  try { mRows = localStorage.getItem('lt_morient') === 'rows'; } catch (e) { /* без хранилища */ }
-  function applyMOrient() {
-    $('mBody').classList.toggle('rows', mRows);
-    $('mOrient').innerHTML = LT.ic(mRows ? 'cols' : 'rows');
-    $('mOrient').title = mRows ? 'Окна рядом (по горизонтали)' : 'Окна друг под другом (по вертикали)';
-    try { if (mcm) setTimeout(() => mcm.refresh(), 0); } catch (e) { /* редактор ещё не создан */ }
-  }
-  applyMOrient();
-  $('mOrient').onclick = () => { mRows = !mRows; try { localStorage.setItem('lt_morient', mRows ? 'rows' : 'cols'); } catch (e) { /* без хранилища */ } applyMOrient(); };
   // панели справа (таймер, руки, кто закончил, задание, файлы, таблицы) раскрываются кнопками в шапке
   const sideOpen = false; // список учеников теперь всегда полоса сверху
   function applySide() { placeList(); if (hcm) setTimeout(() => hcm.refresh(), 0); }
   function setHH() { document.documentElement.style.setProperty('--hh', $('app').querySelector('header').offsetHeight + 'px'); }
   setHH(); window.addEventListener('resize', setHH);
+  if (window.ResizeObserver) new ResizeObserver(setHH).observe($('app').querySelector('header')); // шапка может перейти на вторую строку
   let pinned = false, closeT = 0;
   function showCard(name, chip) {
     const sd = $('side');
@@ -759,7 +756,7 @@
   document.addEventListener('click', (e) => { if (!e.target.closest('#side') && !e.target.closest('#hchips')) closeCard(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCard(); });
   function copyText(t, el) {
-    const done = () => { const o = el.querySelector('.rl'); if (!o) return; const old = o.textContent; o.textContent = 'Скопировано ✓'; setTimeout(() => { o.textContent = old; }, 1200); };
+    const done = () => { const o = el.querySelector('.rl'); if (!o) return; const old = o.textContent; o.textContent = LTT('Скопировано ✓'); setTimeout(() => { o.textContent = old; }, 1200); };
     try { navigator.clipboard.writeText(t).then(done, done); } catch (e) { done(); }
   }
   $('codeBox').onclick = () => copyText($('code').textContent, $('codeBox'));
@@ -866,15 +863,23 @@
         $('modeSel').value = mode;
         setSqlParts(m.sql);
         setMedia(m.media);
+        if (m.quizSet) quizT().setQuestions(m.quizSet);
+        if (m.quiz) quizT().update(m.quiz);
         applyView();
         sqlActivate();
         renderAll(); updateLock();
+      } else if (m.type === 'quiz_set') {
+        quizT().setQuestions(m);
+      } else if (m.type === 'quiz') {
+        quizT().update(m);
+      } else if (m.type === 'quiz_progress') {
+        quizT().progress(m);
       } else if (m.type === 'media') {
         setMedia(m.media);
       } else if (m.type === 'sql') {
         setSqlParts(m.sql);
       } else if (m.type === 'sql_error') {
-        alert(m.reason || 'Не удалось добавить таблицу');
+        alert(LTT.msg(m.reason) || LTT('Не удалось добавить таблицу'));
       } else if (m.type === 'board') {
         board = m.board || [];
         renderBar();
@@ -917,7 +922,7 @@
         if (focusId) fillModal();
       } else if (m.type === 'error' && m.reason === 'server_full') {
         intentionalClose = true; ws.close(); intentionalClose = false;
-        alert('Сервер переполнен: открыто слишком много комнат. Закройте старые вкладки учителя или попробуйте через несколько минут.');
+        alert(LTT('Сервер переполнен: открыто слишком много комнат. Закройте старые вкладки учителя или попробуйте через несколько минут.'));
       } else if (m.type === 'error') {
         // старая комната пропала (сервер перезапускался) — создаём новую
         localStorage.removeItem('lt_teacher'); room = null;
@@ -929,7 +934,7 @@
   }
 
   function updateLock() {
-    LT.btn($('lockBtn'), locked ? 'lock' : 'unlock', locked ? 'Ввод закрыт' : 'Ввод открыт');
+    LT.btn($('lockBtn'), locked ? 'lock' : 'unlock', locked ? LTT('Ввод закрыт') : LTT('Ввод открыт'));
     $('lockBtn').className = 'tb pill' + (locked ? ' locked' : '');
   }
 
@@ -945,7 +950,7 @@
   function updateCount() {
     const all = students.size;
     const on = [...students.values()].filter((s) => s.online).length;
-    $('count').textContent = on + '/' + all; $('count').title = on + ' из ' + all + ' в сети';
+    $('count').textContent = on + '/' + all; $('count').title = on + LTT(' из ') + all + LTT(' в сети');
     $('empty').classList.toggle('hidden', all > 0);
     renderBar();
     layout();
@@ -953,8 +958,8 @@
 
   function badgeInfo(s) {
     if (!isCode()) return null;
-    if (s.state === 'running') return { text: 'выполняется', cls: '' };
-    if (s.state === 'input') return { text: 'ждёт ввода', cls: 'input' };
+    if (s.state === 'running') return { text: LTT('выполняется'), cls: '' };
+    if (s.state === 'input') return { text: LTT('ждёт ввода'), cls: 'input' };
     return null;
   }
 
@@ -964,13 +969,13 @@
     t.dataset.id = s.id;
     const h = document.createElement('div'); h.className = 'th';
     const d = document.createElement('span'); d.className = 'dot';
-    const n = document.createElement('span'); n.className = 'nm'; n.textContent = s.name; n.title = 'Открыть крупно';
+    const n = document.createElement('span'); n.className = 'nm'; n.textContent = s.name; n.title = LTT('Открыть крупно');
     n.onclick = () => openModal(s.id);
     const b = document.createElement('span'); b.className = 'badge hidden';
     const c = document.createElement('span'); c.className = 'cnt';
-    const x = document.createElement('button'); x.className = 'x'; x.innerHTML = LT.ic('x'); x.title = 'Удалить ученика';
-    x.onclick = () => { if (confirm('Удалить «' + s.name + '» из комнаты?')) ws.send(JSON.stringify({ type: 'kick', id: s.id })); };
-    const hb = document.createElement('button'); hb.className = 'hbtn hidden'; hb.innerHTML = LT.ic('hand'); hb.title = 'Опустить руку';
+    const x = document.createElement('button'); x.className = 'x'; x.innerHTML = LT.ic('x'); x.title = LTT('Удалить ученика');
+    x.onclick = () => { if (confirm(LTT('Удалить «') + s.name + LTT('» из комнаты?'))) ws.send(JSON.stringify({ type: 'kick', id: s.id })); };
+    const hb = document.createElement('button'); hb.className = 'hbtn hidden'; hb.innerHTML = LT.ic('hand'); hb.title = LTT('Опустить руку');
     hb.onclick = () => lowerHand(s.id);
     h.append(d, n, hb, b, c, x);
     if (mode === 'html') {
@@ -980,7 +985,7 @@
       return t;
     }
     const body = document.createElement('div'); body.className = 'tx' + (isCode() ? ' mono' : '');
-    body.title = 'Клик — править текст ученика прямо здесь';
+    body.title = LTT('Клик — править текст ученика прямо здесь');
     body.onclick = () => startTileEdit(s.id, t);
     t.append(h, body);
     if (isCode()) {
@@ -1006,7 +1011,7 @@
     t.classList.toggle('hand', !!s.hand);
     t.querySelector('.hbtn').classList.toggle('hidden', !s.hand);
     t.querySelector('.nm').textContent = s.name;
-    t.querySelector('.cnt').textContent = (mode === 'html' ? filesLen(s) : s.text.length) + ' симв.';
+    t.querySelector('.cnt').textContent = (mode === 'html' ? filesLen(s) : s.text.length) + LTT(' симв.');
     const b = t.querySelector('.badge');
     const bi = badgeInfo(s);
     b.classList.toggle('hidden', !bi);
@@ -1027,7 +1032,7 @@
     setScrollText(t.querySelector('.tx'), s.text);
     const tm = t.querySelector('.tm');
     if (tm) setOut(tm, s.output || '');
-    t.querySelectorAll('.tf .tfp').forEach((w) => { const pr = w.querySelector('pre'); const v = (w.dataset.k === 'out' ? s.tout : s.tin) || ''; pr.classList.toggle('empty', !v); setScrollText(pr, v || '(пусто)'); });
+    t.querySelectorAll('.tf .tfp').forEach((w) => { const pr = w.querySelector('pre'); const v = (w.dataset.k === 'out' ? s.tout : s.tin) || ''; pr.classList.toggle('empty', !v); setScrollText(pr, v || LTT('(пусто)')); });
   }
 
   // SQL: вывод ученика приходит текстом; превращаем в настоящую таблицу (ширины колонок берём из линии «---+---»)
@@ -1049,7 +1054,7 @@
     el._raw = text; el.textContent = '';
     if (!text) return;
     parseSqlBlocks(text).forEach((b) => {
-      if (!b.table) { const d = document.createElement('div'); d.className = 'tmt-txt' + (/^Ошибка/.test(b.text) ? ' bad' : ''); d.textContent = b.text; el.appendChild(d); return; }
+      if (!b.table) { const d = document.createElement('div'); d.className = 'tmt-txt' + (/^(Ошибка|Қате)/.test(b.text) ? ' bad' : ''); d.textContent = b.text; el.appendChild(d); return; }
       const wrap = document.createElement('div'); wrap.className = 'tmt-wrap';
       const t = document.createElement('table'); t.className = 'rtt';
       const tr = document.createElement('tr'); b.head.forEach((h) => { const th = document.createElement('th'); th.textContent = h; tr.appendChild(th); });
@@ -1104,7 +1109,7 @@
   try { runJs = localStorage.getItem('lt_runjs') !== '0'; } catch (e) { /* без хранилища */ }
   $('hRunJs').checked = runJs;
 
-  let hpanes = null;
+  let hpanes = null, mpanes = null; // окна (windows.js)
   let view = 'tiles';
   try { const v = localStorage.getItem('lt_view'); view = (v === 'list' || v === 'feed') ? v : 'tiles'; } catch (e) { /* без хранилища */ }
   let showTxt = false;
@@ -1134,7 +1139,17 @@
     lp.style.display = (inSide && !students.size) ? 'none' : '';
   }
   window.addEventListener('resize', () => { placeList(); });
+  let quizObj = null;
+  function quizT() {
+    return quizObj || (quizObj = LTQuizUI.teacher({
+      root: $('quizView'), send: (o) => ws.send(JSON.stringify(o)),
+      mediaBase: () => '/media/' + room.code + '/'
+    }));
+  }
   function layout() {
+    const qz = mode === 'quiz';
+    $('quizView').classList.toggle('hidden', !qz);
+    if (qz) { quizT(); $('grid').classList.add('hidden'); $('hview').classList.add('hidden'); $('tileCtl').classList.add('hidden'); $('viewSeg').classList.add('hidden'); return; }
     placeList();
     $('grid').classList.toggle('feed', view === 'feed');
     $('grid').classList.toggle('showtxt', txtOn());
@@ -1147,9 +1162,8 @@
     $('tileCtl').classList.toggle('hidden', list);
     $('viewSeg').classList.toggle('hidden', !tp);
     document.querySelectorAll('#viewSeg button').forEach((b) => b.classList.toggle('active', b.dataset.v === view));
-    $('restH').style.display = tp ? 'none' : '';
     mountInline(list && tp);
-    if (hpanes) hpanes.render();
+    if (hpanes) { hpanes.render(); mpanes.render(); }
   }
 
   function initHView() {
@@ -1177,7 +1191,7 @@
   function setHEditing(on) {
     hEditing = !!on;
     $('hEdit').classList.toggle('on', hEditing);
-    LT.btn($('hEdit'), 'edit', hEditing ? 'Правка' : 'Правка выкл.');
+    LT.btn($('hEdit'), 'edit', hEditing ? LTT('Правка') : LTT('Правка выкл.'));
     $('hEdit').classList.toggle('on', hEditing);
     $('hCode').classList.toggle('editing', hEditing);
     if (hcm) hcm.setOption('readOnly', !hEditing);
@@ -1196,10 +1210,10 @@
       const d = document.createElement('span'); d.className = 'dot';
       const n = document.createElement('span'); n.className = 'nm'; n.textContent = s.name;
       const c = document.createElement('span'); c.className = 'cnt'; c.textContent = lenOf(s);
-      const hb = document.createElement('button'); hb.className = 'hnd hidden'; hb.innerHTML = LT.ic('hand'); hb.title = 'Опустить руку';
+      const hb = document.createElement('button'); hb.className = 'hnd hidden'; hb.innerHTML = LT.ic('hand'); hb.title = LTT('Опустить руку');
       hb.onclick = (e) => { e.stopPropagation(); lowerHand(s.id); };
-      const x = document.createElement('button'); x.className = 'x'; x.innerHTML = LT.ic('x'); x.title = 'Удалить ученика';
-      x.onclick = (e) => { e.stopPropagation(); if (confirm('Удалить «' + s.name + '» из комнаты?')) ws.send(JSON.stringify({ type: 'kick', id: s.id })); };
+      const x = document.createElement('button'); x.className = 'x'; x.innerHTML = LT.ic('x'); x.title = LTT('Удалить ученика');
+      x.onclick = (e) => { e.stopPropagation(); if (confirm(LTT('Удалить «') + s.name + LTT('» из комнаты?'))) ws.send(JSON.stringify({ type: 'kick', id: s.id })); };
       el.onclick = () => pick(s.id);
       el.append(d, n, hb, c, x);
       el.classList.toggle('hand', !!s.hand); hb.classList.toggle('hidden', !s.hand);
@@ -1244,7 +1258,7 @@
     selId = id; hKey = null; hLoadedId = id;
     layout(); initHView();
     document.querySelectorAll('#slist .sitem').forEach((el) => el.classList.toggle('active', el.dataset.id === id));
-    $('hName').textContent = s.name + (s.online ? '' : ' (не в сети)');
+    $('hName').textContent = s.name + (s.online ? '' : LTT(' (не в сети)'));
     const f = s.files || {};
     applying = true;
     ['html', 'css', 'js'].forEach((k) => { hdocs[k].setValue(f[k] || ''); hdocs[k].clearHistory(); });
@@ -1300,7 +1314,7 @@
 
   function updateHView(s) {
     if (!hcm) return;
-    $('hName').textContent = s.name + (s.online ? '' : ' (не в сети)');
+    $('hName').textContent = s.name + (s.online ? '' : LTT(' (не в сети)'));
     const f = s.files || {};
     ['html', 'css', 'js'].forEach((k) => {
       if (hEditing && recentEdit(s.id, k)) {
@@ -1380,7 +1394,7 @@
   function setMEditing(on) {
     mEditing = !!on;
     $('mEdit').classList.toggle('on', mEditing);
-    LT.btn($('mEdit'), 'edit', mEditing ? 'Правка включена' : 'Правка выключена');
+    LT.btn($('mEdit'), 'edit', mEditing ? LTT('Правка включена') : LTT('Правка выключена'));
     $('mEdit').classList.toggle('on', mEditing);
     $('mEdHint').classList.toggle('hidden', !mEditing);
     $('mEd').classList.toggle('editing', mEditing);
@@ -1438,21 +1452,19 @@
   function fillModal() {
     const s = students.get(focusId);
     if (!s) { closeModal(); return; }
-    $('mName').textContent = s.name + (s.online ? '' : ' (не в сети)');
+    $('mName').textContent = s.name + (s.online ? '' : LTT(' (не в сети)'));
     const bi = badgeInfo(s);
     $('mBadge').classList.toggle('hidden', !bi);
     if (bi) { $('mBadge').textContent = bi.text; $('mBadge').className = 'badge ' + bi.cls; }
     const py = isCode();
     const ht = mode === 'html';
     $('mTermCol').classList.toggle('hidden', !py);
-    $('mTxtCol').classList.toggle('hidden', !txtOn());
-    $('mBody').classList.toggle('tri', txtOn());
-    if (txtOn()) { [['mTxtIn', s.tin], ['mTxtOut', s.tout]].forEach(([id, v]) => { $(id).style.opacity = v ? '' : '.55'; setScrollText($(id), v || '(пусто)'); }); }
+    $('mTxtCol').classList.toggle('hidden', !txtOn()); $('mTxtCol2').classList.toggle('hidden', !txtOn());
+    if (txtOn()) { [['mTxtIn', s.tin], ['mTxtOut', s.tout]].forEach(([id, v]) => { $(id).style.opacity = v ? '' : '.55'; setScrollText($(id), v || LTT('(пусто)')); }); }
     $('mPrevCol').classList.toggle('hidden', !ht);
     $('mTabs').classList.toggle('hidden', !ht);
-    $('mBody').classList.toggle('single', mode === 'text');
-    $('mCodeT').textContent = mode === 'sql' ? 'Запрос' : py ? 'Код' : (ht ? 'Код ученика' : 'Ответ');
-    if (!tShown) $('mTermT').textContent = mode === 'sql' ? 'Результат запроса' : 'Вывод программы';
+    $('mCodeT').textContent = mode === 'sql' ? LTT('Запрос') : py ? LTT('Код') : (ht ? LTT('Код ученика') : LTT('Ответ'));
+    if (!tShown) $('mTermT').textContent = mode === 'sql' ? LTT('Результат запроса') : LTT('Вывод программы');
     $('mCode').style.fontFamily = (py || ht) ? '' : 'inherit';
     $('mCode').classList.toggle('hidden', !ht);
     $('mEd').classList.toggle('hidden', ht);
@@ -1481,7 +1493,7 @@
     const s = students.get(focusId);
     if (!s) return;
     mJs = !mJs;
-    LT.btn($('mJsBtn'), mJs ? 'stop' : 'play', mJs ? 'Без JS (живое обновление)' : 'Запустить JS');
+    LT.btn($('mJsBtn'), mJs ? 'stop' : 'play', mJs ? LTT('Без JS (живое обновление)') : LTT('Запустить JS'));
     $('mNote').classList.toggle('hidden', !mJs);
     clearTimeout(mTimer);
     if (mJs) {
@@ -1500,7 +1512,7 @@
   // ---------- кнопки ----------
   $('createBtn').onclick = () => { connect(true); };
   $('newBtn').onclick = () => {
-    if (!confirm('Создать новую комнату? Текущая останется на сервере, но вы потеряете к ней доступ.')) return;
+    if (!confirm(LTT('Создать новую комнату? Текущая останется на сервере, но вы потеряете к ней доступ.'))) return;
     localStorage.removeItem('lt_teacher'); room = null;
     intentionalClose = true; ws.close(); intentionalClose = false;
     students.clear(); selId = null; closeModal(); renderAll();
@@ -1508,12 +1520,12 @@
   };
   $('modeSel').onchange = () => ws.send(JSON.stringify({ type: 'set_mode', mode: $('modeSel').value }));
   $('lockBtn').onclick = () => ws.send(JSON.stringify({ type: 'set_lock', locked: !locked }));
-  $('clearBtn').onclick = () => { if (confirm('Очистить ответы всех учеников?')) ws.send(JSON.stringify({ type: 'clear_all' })); };
+  $('clearBtn').onclick = () => { if (confirm(LTT('Очистить ответы всех учеников?'))) ws.send(JSON.stringify({ type: 'clear_all' })); };
 
   $('dlBtn').onclick = () => {
     const parts = sortedStudents().map((s) => {
       let t = '===== ' + s.name + ' =====\n';
-      if (isCode()) t += (mode === 'sql' ? '--- Запрос ---\n' : '--- Код ---\n') + s.text + '\n--- ' + (mode === 'sql' ? 'Результат' : 'Вывод') + ' ---\n' + (s.output || '') + '\n';
+      if (isCode()) t += (mode === 'sql' ? LTT('--- Запрос ---\n') : LTT('--- Код ---\n')) + s.text + '\n--- ' + (mode === 'sql' ? LTT('Результат') : LTT('Вывод')) + ' ---\n' + (s.output || '') + '\n';
       else if (mode === 'html') { const f = s.files || {}; t += '--- HTML ---\n' + (f.html || '') + '\n--- CSS ---\n' + (f.css || '') + '\n--- JS ---\n' + (f.js || '') + '\n'; }
       else t += s.text + '\n';
       return t;
@@ -1585,7 +1597,7 @@
     if (!text) { $('tkText').focus(); return; }
     const min = parseLimit($('tkMin').value);
     const withTimer = min > 0;
-    if (withTimer && (tmState() !== 'idle' || board.length) && !confirm('Новый раунд: таймер начнётся с нуля, таблица очистится. Продолжить?')) return;
+    if (withTimer && (tmState() !== 'idle' || board.length) && !confirm(LTT('Новый раунд: таймер начнётся с нуля, таблица очистится. Продолжить?'))) return;
     ws.send(JSON.stringify({ type: 'task_set', text, start: withTimer, limitMin: withTimer ? min : 0 }));
   };
   $('tkClear').onclick = () => { ws.send(JSON.stringify({ type: 'task_clear' })); $('tkText').value = ''; };
@@ -1593,8 +1605,8 @@
 
   // ---------- файлы комнаты: фото, аудио, короткое видео ----------
   let media = [];
-  const mkind = (t) => (t.startsWith('image/') ? 'ФОТО' : t.startsWith('video/') ? 'ВИДЕО' : 'АУДИО');
-  const fmtSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' МБ' : Math.max(1, Math.round(n / 1024)) + ' КБ');
+  const mkind = (t) => (t.startsWith('image/') ? LTT('ФОТО') : t.startsWith('video/') ? LTT('ВИДЕО') : LTT('АУДИО'));
+  const fmtSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + LTT(' МБ') : Math.max(1, Math.round(n / 1024)) + LTT(' КБ'));
   const mUrl = (n) => '/media/' + room.code + '/' + n;
   // src="имя.mp4" без пути → файл комнаты
   LTPreview.fix = (h) => h.replace(/(\s(?:src|poster|href)\s*=\s*)(["'])(?:\.\/)?([^"'\/:#?]+)\2/gi, (all, a, q, n) =>
@@ -1613,10 +1625,10 @@
       const k = document.createElement('span'); k.className = 'kind'; k.textContent = mkind(f.type);
       const n = document.createElement('b'); n.textContent = f.name; n.title = mUrl(f.name);
       const sz = document.createElement('small'); sz.textContent = fmtSize(f.size);
-      const cp = document.createElement('button'); cp.className = 'ibtn'; cp.title = 'Скопировать строку для вставки в код'; cp.innerHTML = LT.ic('copy');
+      const cp = document.createElement('button'); cp.className = 'ibtn'; cp.title = LTT('Скопировать строку для вставки в код'); cp.innerHTML = LT.ic('copy');
       cp.onclick = () => { try { navigator.clipboard.writeText(mSnippet(f)); } catch (e) { /* без буфера */ } r.classList.add('copied'); setTimeout(() => r.classList.remove('copied'), 1000); };
-      const x = document.createElement('button'); x.className = 'ibtn'; x.title = 'Удалить файл'; x.innerHTML = LT.ic('x');
-      x.onclick = () => { if (confirm('Удалить «' + f.name + '»? У учеников файл исчезнет со страницы.')) ws.send(JSON.stringify({ type: 'media_remove', name: f.name })); };
+      const x = document.createElement('button'); x.className = 'ibtn'; x.title = LTT('Удалить файл'); x.innerHTML = LT.ic('x');
+      x.onclick = () => { if (confirm(LTT('Удалить «') + f.name + LTT('»? У учеников файл исчезнет со страницы.'))) ws.send(JSON.stringify({ type: 'media_remove', name: f.name })); };
       r.append(k, n, sz, cp, x); box.appendChild(r);
     });
     $('mediaHint').classList.toggle('hidden', !media.length);
@@ -1625,18 +1637,18 @@
   function mStat(t, err) { const e = $('mediaStat'); e.textContent = t || ''; e.classList.toggle('hidden', !t); e.classList.toggle('err', !!err); }
   async function uploadFiles(files) {
     for (const f of files) {
-      if (f.size > 30 * 1024 * 1024) { mStat('«' + f.name + '» больше 30 МБ. Сожмите видео или выберите короче.', true); continue; }
+      if (f.size > 30 * 1024 * 1024) { mStat('«' + f.name + LTT('» больше 30 МБ. Сожмите видео или выберите короче.'), true); continue; }
       await new Promise((resolve) => {
         const x = new XMLHttpRequest();
         x.open('PUT', '/media/' + room.code + '/' + encodeURIComponent(f.name));
         x.setRequestHeader('x-teacher-key', room.key);
-        x.upload.onprogress = (e) => { if (e.lengthComputable) mStat('Загрузка «' + f.name + '»: ' + Math.round(e.loaded / e.total * 100) + '%'); };
+        x.upload.onprogress = (e) => { if (e.lengthComputable) mStat(LTT('Загрузка «') + f.name + '»: ' + Math.round(e.loaded / e.total * 100) + '%'); };
         x.onload = () => {
           let j = {}; try { j = JSON.parse(x.responseText); } catch (e) { /* не JSON */ }
-          if (x.status === 200) mStat('Загружено: ' + j.name); else mStat('«' + f.name + '»: ' + (j.error || 'ошибка загрузки (' + x.status + ')'), true);
+          if (x.status === 200) mStat(LTT('Загружено: ') + j.name); else mStat('«' + f.name + '»: ' + (LTT.msg(j.error) || LTT('ошибка загрузки (') + x.status + ')'), true);
           resolve();
         };
-        x.onerror = () => { mStat('Нет связи с сервером. Попробуйте ещё раз', true); resolve(); };
+        x.onerror = () => { mStat(LTT('Нет связи с сервером. Попробуйте ещё раз'), true); resolve(); };
         x.send(f);
       });
     }
@@ -1666,9 +1678,9 @@
     const bad = {}; (tdb.errors || []).forEach((e) => { bad[e.id] = e.error; });
     sqlParts.forEach((p) => {
       const r = document.createElement('div'); r.className = 'sqlp' + (bad[p.id] ? ' bad' : '');
-      const n = document.createElement('b'); n.textContent = p.name; n.title = bad[p.id] ? 'Ошибка в скрипте: ' + bad[p.id] : p.name;
-      const x = document.createElement('button'); x.className = 'ibtn'; x.title = 'Удалить эту таблицу у всех'; x.innerHTML = LT.ic('x');
-      x.onclick = () => { if (confirm('Удалить «' + p.name + '» у всех учеников? Их базы будут собраны заново.')) ws.send(JSON.stringify({ type: 'sql_remove', id: p.id })); };
+      const n = document.createElement('b'); n.textContent = p.name; n.title = bad[p.id] ? LTT('Ошибка в скрипте: ') + bad[p.id] : p.name;
+      const x = document.createElement('button'); x.className = 'ibtn'; x.title = LTT('Удалить эту таблицу у всех'); x.innerHTML = LT.ic('x');
+      x.onclick = () => { if (confirm(LTT('Удалить «') + p.name + LTT('» у всех учеников? Их базы будут собраны заново.'))) ws.send(JSON.stringify({ type: 'sql_remove', id: p.id })); };
       r.append(n, x); box.appendChild(r);
     });
     $('sqlHint').classList.toggle('hidden', sqlParts.length > 0);
@@ -1685,7 +1697,7 @@
     renderSqlCard();
   };
   tdb.onError = () => renderSqlCard();
-  $('sqlClearBtn').onclick = () => { if (confirm('Удалить все таблицы у всех учеников?')) ws.send(JSON.stringify({ type: 'sql_clear' })); };
+  $('sqlClearBtn').onclick = () => { if (confirm(LTT('Удалить все таблицы у всех учеников?'))) ws.send(JSON.stringify({ type: 'sql_clear' })); };
 
   // диалог
   let dlgTab = 'csv', dlgPrevT = null, csvRes = null;
@@ -1694,7 +1706,7 @@
     dlgErr('');
     $('csvText').value = ''; $('csvFile').value = ''; $('csvPrev').textContent = ''; csvRes = null;
     $('csvName').value = 'table' + (sqlParts.length + 1);
-    $('sqlName').value = 'таблицы ' + (sqlParts.length + 1);
+    $('sqlName').value = LTT('таблицы ') + (sqlParts.length + 1);
     $('sqlDlg').classList.remove('hidden');
   }
   const closeDlg = () => $('sqlDlg').classList.add('hidden');
@@ -1709,7 +1721,7 @@
   $('dlgClose').onclick = closeDlg; $('dlgCancel').onclick = closeDlg;
   $('sqlDlg').addEventListener('mousedown', (e) => { if (e.target === $('sqlDlg')) closeDlg(); });
   document.querySelectorAll('#dlgTabs button').forEach((b) => b.addEventListener('click', () => dlgSwitch(b.dataset.t)));
-  $('sqlSample').onclick = () => { $('sqlScript').value = SQL_SAMPLE; $('sqlName').value = 'ученики и оценки'; };
+  $('sqlSample').onclick = () => { $('sqlScript').value = SQL_SAMPLE; $('sqlName').value = LTT('ученики и оценки'); };
 
   function csvPreview() {
     clearTimeout(dlgPrevT);
@@ -1721,7 +1733,7 @@
       if (r.error) { dlgErr(r.error); return; }
       dlgErr(''); csvRes = r;
       const info = document.createElement('div'); info.className = 'pi';
-      info.textContent = LTSql.rowsWord(r.total) + ', столбцов: ' + r.columns.length + (r.total > 8 ? ' (показаны первые 8 строк)' : '');
+      info.textContent = LTSql.rowsWord(r.total) + LTT(', столбцов: ') + r.columns.length + (r.total > 8 ? LTT(' (показаны первые 8 строк)') : '');
       const t = document.createElement('table'), hr = document.createElement('tr');
       r.columns.forEach((c) => { const th = document.createElement('th'); th.textContent = c.name; const sm = document.createElement('small'); sm.textContent = c.type; th.appendChild(sm); hr.appendChild(th); });
       const hd = document.createElement('thead'); hd.appendChild(hr); t.appendChild(hd);
@@ -1735,7 +1747,7 @@
   $('csvDelim').addEventListener('change', csvPreview); $('csvHeader').addEventListener('change', csvPreview);
   $('csvFile').addEventListener('change', () => {
     const f = $('csvFile').files[0]; if (!f) return;
-    if (f.size > 3 * 1024 * 1024) { dlgErr('Файл больше 3 МБ — разбейте его на части'); return; }
+    if (f.size > 3 * 1024 * 1024) { dlgErr(LTT('Файл больше 3 МБ — разбейте его на части')); return; }
     const rd = new FileReader();
     rd.onload = () => {
       let text;
@@ -1751,20 +1763,20 @@
     dlgErr('');
     if (dlgTab === 'csv') {
       csvPreview(); await new Promise((r) => setTimeout(r, 200));
-      if (!csvRes) { dlgErr('Выберите CSV-файл или вставьте его содержимое'); return; }
+      if (!csvRes) { dlgErr(LTT('Выберите CSV-файл или вставьте его содержимое')); return; }
       const name = $('csvName').value.trim() || 'table1';
       ws.send(JSON.stringify({ type: 'sql_add', name, script: LTSql.csvToSql($('csvText').value, { name, delim: $('csvDelim').value || '', header: $('csvHeader').checked }).script }));
       closeDlg();
     } else {
       const script = $('sqlScript').value;
-      if (!script.trim()) { dlgErr('Вставьте SQL-скрипт'); return; }
+      if (!script.trim()) { dlgErr(LTT('Вставьте SQL-скрипт')); return; }
       $('dlgOk').disabled = true;
       const t = LTSql.create();
       await t.sync([{ id: 'check', name: 'check', script }]);
       const errs = t.errors.slice(); t.stop();
       $('dlgOk').disabled = false;
-      if (errs.length) { dlgErr('Ошибка в скрипте: ' + errs[0].error); return; }
-      ws.send(JSON.stringify({ type: 'sql_add', name: $('sqlName').value.trim() || 'таблицы', script }));
+      if (errs.length) { dlgErr(LTT('Ошибка в скрипте: ') + errs[0].error); return; }
+      ws.send(JSON.stringify({ type: 'sql_add', name: $('sqlName').value.trim() || LTT('таблицы'), script }));
       closeDlg();
     }
   };
@@ -1774,21 +1786,21 @@
   function tShow(on) {
     tShown = on;
     $('mBackBtn').classList.toggle('hidden', !on);
-    $('mTermT').textContent = on ? 'Запуск у учителя' : (mode === 'sql' ? 'Результат запроса' : 'Вывод программы');
+    $('mTermT').textContent = on ? LTT('Запуск у учителя') : (mode === 'sql' ? LTT('Результат запроса') : LTT('Вывод программы'));
   }
   function tAppend(t) { tOut += t; const el = $('mTerm'); el.textContent = tOut; el.scrollTop = el.scrollHeight; }
-  function tIcon() { LT.btn($('mRunBtn'), tpyState === 'idle' ? 'play' : 'stop', ''); $('mRunBtn').title = tpyState === 'idle' ? 'Запустить этот код у себя (ученик не увидит)' : 'Остановить'; }
+  function tIcon() { LT.btn($('mRunBtn'), tpyState === 'idle' ? 'play' : 'stop', ''); $('mRunBtn').title = tpyState === 'idle' ? LTT('Запустить этот код у себя (ученик не увидит)') : LTT('Остановить'); }
   function tKill() { if (tpy) { tpy.terminate(); tpy = null; } tpyState = 'idle'; tIcon(); }
   function tStart() {
     if (tpy) tKill();
     const iso = typeof SharedArrayBuffer !== 'undefined' && self.crossOriginIsolated;
     if (iso) { tsab = new SharedArrayBuffer(8 + 65536); tctrl = new Int32Array(tsab, 0, 2); tdata = new Uint8Array(tsab, 8); } else { tsab = tctrl = tdata = null; }
-    tShow(true); tOut = ''; $('mTerm').textContent = 'Загрузка Python… (в первый раз до 30 секунд)\n';
+    tShow(true); tOut = ''; $('mTerm').textContent = LTT('Загрузка Python… (в первый раз до 30 секунд)\n');
     tpyState = 'running'; tIcon();
     const code = mcm ? mcm.getValue() : '';
     let first = true;
-    try { tpy = new Worker('/py-worker.js', { type: 'module' }); } catch (e) { tOut = 'Браузер не поддерживает запуск Python.\n'; $('mTerm').textContent = tOut; tpyState = 'idle'; tIcon(); return; }
-    tpy.onerror = () => { tAppend('\nНе удалось запустить Python.\n'); tKill(); };
+    try { tpy = new Worker('/py-worker.js' + (LTT.lang === 'kk' ? '?lang=kk' : ''), { type: 'module' }); } catch (e) { tOut = LTT('Браузер не поддерживает запуск Python.\n'); $('mTerm').textContent = tOut; tpyState = 'idle'; tIcon(); return; }
+    tpy.onerror = () => { tAppend(LTT('\nНе удалось запустить Python.\n')); tKill(); };
     tpy.onmessage = (e) => {
       const m = e.data;
       if (m.type === 'ready') { tOut = ''; $('mTerm').textContent = ''; tpy.postMessage({ type: 'run', code, txt: { in: (students.get(focusId) || {}).tin || '', out: (students.get(focusId) || {}).tout || '' } }); }
@@ -1796,40 +1808,40 @@
       else if (m.type === 'input_request') {
         tAppend(m.prompt);
         let v = null;
-        if (tctrl) v = window.prompt(m.prompt || 'Ввод для программы', '');
-        if (v === null) { v = ''; if (!tctrl) tAppend('\n[input() не работает в этом браузере]\n'); }
+        if (tctrl) v = window.prompt(m.prompt || LTT('Ввод для программы'), '');
+        if (v === null) { v = ''; if (!tctrl) tAppend(LTT('\n[input() не работает в этом браузере]\n')); }
         tAppend(v + '\n');
         let bytes = new TextEncoder().encode(v); if (bytes.length > 65536) bytes = bytes.slice(0, 65536);
         if (tctrl) { tdata.set(bytes); Atomics.store(tctrl, 1, bytes.length); Atomics.store(tctrl, 0, 1); Atomics.notify(tctrl, 0); }
       }
-      else if (m.type === 'done') { if (m.error) tAppend((tOut && !tOut.endsWith('\n') ? '\n' : '') + m.error + '\n'); tAppend('\n[Программа завершена]\n'); tKill(); }
-      else if (m.type === 'init_error') { tAppend('Не удалось загрузить Python: ' + m.error + '\n'); tKill(); }
+      else if (m.type === 'done') { if (m.error) tAppend((tOut && !tOut.endsWith('\n') ? '\n' : '') + m.error + '\n'); tAppend(LTT('\n[Программа завершена]\n')); tKill(); }
+      else if (m.type === 'init_error') { tAppend(LTT('Не удалось загрузить Python: ') + m.error + '\n'); tKill(); }
     };
     tpy.postMessage({ type: 'init', sab: tsab });
   }
   async function tSqlRun() {
-    tKill(); tShow(true); tOut = ''; $('mTerm').textContent = 'Выполняется…';
+    tKill(); tShow(true); tOut = ''; $('mTerm').textContent = LTT('Выполняется…');
     const res = await tdb.exec(mcm ? mcm.getValue() : '');
     if (!tShown) return;
     tOut = LTSql.toText(res) + '\n'; $('mTerm').textContent = tOut;
   }
   $('mRunBtn').onclick = () => {
     if (mode === 'sql') { tSqlRun(); return; }
-    if (tpyState !== 'idle') { tAppend('\n[Остановлено]\n'); tKill(); } else tStart();
+    if (tpyState !== 'idle') { tAppend(LTT('\n[Остановлено]\n')); tKill(); } else tStart();
   };
   $('mBackBtn').onclick = () => { tKill(); tShow(false); const s = students.get(focusId); setOut($('mTerm'), (s && s.output) || ''); };
   LT.btn($('mRunBtn'), 'play', '');
 
-  // ---------- окна: перетаскивание, стрелки, скрытие ----------
-  hpanes = LT.panes($('hview'), {
-    key: 'tch-html', restore: $('restH'), defaultOrient: 'rows',
-    onChange: () => setTimeout(() => { if (hcm) hcm.refresh(); }, 0),
-    template: (vis) => vis.filter((id) => id !== 'list').map(() => 'minmax(0, 1fr)').join(' '),
-    panes: [
-      { id: 'list', el: $('lpane'), title: 'Ученики', slot: document.querySelector('#lpane .lhead') },
-      { id: 'code', el: $('hcolCode'), title: 'Код', slot: $('hhead1') },
-      { id: 'page', el: $('hcolPage'), title: 'Страница', slot: $('hhead2') }]
-  });
+  // ---------- окна (windows.js): на компьютере — рабочий стол, на телефоне — вкладки ----------
+  hpanes = LT.panes(document.querySelector('.hmain'), { key: 'tch-html', bottom: 30, panes: [
+    { id: 'code', el: $('hcolCode'), title: LTT('Код'), slot: $('hhead1') },
+    { id: 'page', el: $('hcolPage'), title: LTT('Страница'), slot: $('hhead2') }] });
+  mpanes = LT.panes($('mBody'), { key: () => 'tch-one-' + mode, fill: true, panes: [
+    { id: 'code', el: $('mCodeCol'), title: () => $('mCodeT').textContent, slot: $('mCodeH') },
+    { id: 'out', el: $('mTermCol'), title: LTT('Вывод'), slot: $('mTermCol').querySelector('.mt') },
+    { id: 'tin', el: $('mTxtCol'), title: 'input.txt', slot: $('mTxtCol').querySelector('.mt') },
+    { id: 'tout', el: $('mTxtCol2'), title: 'output.txt', slot: $('mTxtCol2').querySelector('.mt') },
+    { id: 'page', el: $('mPrevCol'), title: LTT('Страница'), slot: $('mPrevCol').querySelector('.mt') }] });
 
   if (window.ResizeObserver) {
     const ro = new ResizeObserver(() => { if (hcm) hcm.refresh(); if (mcm) mcm.refresh(); });

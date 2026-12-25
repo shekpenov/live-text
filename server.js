@@ -4,6 +4,7 @@ const http = require('http');
 const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
+const Quiz = require('./public/quiz-core.js');
 
 const PORT = process.env.PORT || 3000;
 const MAX_TEXT = 20000;       // максимум символов в коде/ответе ученика
@@ -13,7 +14,9 @@ const MAX_NAME = 40;
 const MAX_STUDENTS = 200;
 const ROOM_TTL_MS = 12 * 60 * 60 * 1000; // комната живёт 12 часов без активности
 const MAX_FILE = 30000;       // максимум символов в одной вкладке HTML/CSS/JS
-const MODES = ['text', 'python', 'html', 'sql'];
+const MODES = ['text', 'python', 'html', 'sql', 'quiz'];
+const MAX_QUIZ_TEXT = 400000;   // максимум символов в тексте теста
+const MAX_QUIZ_Q = 200;         // максимум вопросов
 const MAX_SQL_PART = 600000;    // максимум символов в скрипте одной таблицы
 const MAX_SQL_TOTAL = 2000000;  // максимум символов во всех таблицах комнаты
 const MAX_SQL_PARTS = 40;
@@ -214,6 +217,8 @@ function setLocked(room, v, byTimer) {
 function unlockIfTimer(room) { if (room.locked && room.lockedByTimer) setLocked(room, false); }
 function checkTimers() {
   for (const room of rooms.values()) {
+    const z = room.quiz;
+    if (z && z.phase === 'open' && z.endsAt && Date.now() >= z.endsAt) closeQuestion(room);
     const t = room.timer;
     if (t.state === 'running' && t.duration && elapsedOf(room) >= t.duration) {
       t.acc = t.duration; t.state = 'finished';
@@ -244,6 +249,86 @@ function pushBoard(room) {
   for (const s of room.students.values()) if (s.ws) send(s.ws, m);
 }
 
+// ---------------------------------------------------------------- тест (квиз)
+function newQuiz() {
+  return { text: '', questions: [], errors: [], idx: -1, phase: 'idle', openedAt: 0, limitSec: 0, endsAt: 0,
+    blind: false, lb: false, answers: new Map(), results: {} };
+}
+function quizQ(room) { const z = room.quiz; return z.idx >= 0 ? z.questions[z.idx] : null; }
+
+// итог по ученикам: баллы, число полностью верных ответов, суммарное время ответов
+function quizBoard(room) {
+  const z = room.quiz, rows = [];
+  for (const [id, s] of room.students) {
+    let pts = 0, ok = 0, ms = 0, ans = 0;
+    for (const r of Object.values(z.results)) {
+      const x = r.per[id];
+      if (!x) continue;
+      pts += x.points; if (x.full) ok++; if (x.answered) { ans++; ms += x.ms; }
+    }
+    rows.push({ id, name: s.name, points: pts, correct: ok, answered: ans, ms });
+  }
+  rows.sort((a, b) => b.points - a.points || b.correct - a.correct || a.ms - b.ms || a.name.localeCompare(b.name));
+  rows.forEach((r, i) => { r.rank = i > 0 && rows[i - 1].points === r.points && rows[i - 1].correct === r.correct && rows[i - 1].ms === r.ms ? rows[i - 1].rank : i + 1; });
+  return rows;
+}
+
+function quizResultOf(room, q) {
+  const z = room.quiz, r = z.results[q.id];
+  if (!r) return null;
+  const arr = [];
+  for (const x of Object.values(r.per)) if (x.answered) arr.push(x.ans);
+  const st = Quiz.stats(q, arr);
+  return { correct: q.correct, explain: q.explain, stats: st, students: room.students.size, maxPoints: q.max };
+}
+
+function quizMsg(room, studentId, board) {
+  const z = room.quiz, q = quizQ(room), teacher = studentId === null;
+  const m = { type: 'quiz', phase: z.phase, idx: z.idx, total: z.questions.length, blind: z.blind, lb: z.lb,
+    limitSec: z.limitSec, endsAt: z.endsAt, now: Date.now(), answered: z.answers.size, students: room.students.size };
+  if (q) {
+    m.q = teacher ? q : Quiz.publicQuestion(q);
+    if (z.phase === 'closed') m.result = quizResultOf(room, q);
+  }
+  if (!teacher) {
+    const a = z.answers.get(studentId);
+    if (a) m.mine = a.ans;
+    if (q && z.phase === 'closed') { const x = (z.results[q.id] || { per: {} }).per[studentId]; if (x) m.score = { points: x.points, max: x.max, full: x.full, answered: x.answered }; }
+  }
+  const b = board || quizBoard(room);
+  if (teacher) m.board = b;
+  else {
+    const me = b.find((r) => r.id === studentId);
+    if (me) m.me = me;
+    m.board = b.slice(0, 10);   // лидерборд у учеников виден всегда
+  }
+  return m;
+}
+
+function pushQuiz(room) {
+  const b = quizBoard(room);
+  for (const t of room.teachers) send(t, quizMsg(room, null, b));
+  for (const [id, st] of room.students) if (st.ws) send(st.ws, quizMsg(room, id, b));
+}
+function quizSetMsg(room) {
+  const z = room.quiz;
+  return { type: 'quiz_set', text: z.text, questions: z.questions, errors: z.errors };
+}
+function closeQuestion(room) {
+  const z = room.quiz, q = quizQ(room);
+  if (!q || z.phase !== 'open') return;
+  const per = {};
+  for (const [id] of room.students) {
+    const a = z.answers.get(id);
+    if (!a) { per[id] = { points: 0, max: q.max, full: false, answered: false, ms: 0 }; continue; }
+    const sc = Quiz.scoreAnswer(q, a.ans);
+    per[id] = { points: sc.points, max: q.max, full: sc.full, answered: sc.answered, ans: Quiz.normAnswer(q, a.ans), ms: Math.max(0, a.at - z.openedAt) };
+  }
+  z.results[q.id] = { per };
+  z.phase = 'closed'; z.endsAt = 0; z.lb = false;
+  pushQuiz(room);
+}
+
 function pushSql(room) {
   const m = { type: 'sql', sql: room.sql };
   toTeachers(room, m);
@@ -263,6 +348,8 @@ function teacherReady(room) {
     task: room.task,
     sql: room.sql,
     media: mediaList(room),
+    quizSet: quizSetMsg(room),
+    quiz: quizMsg(room, null),
   };
 }
 
@@ -302,6 +389,7 @@ wss.on('connection', (ws) => {
         timer: newTimer(0),
         task: { text: '', ts: 0 },
         media: new Map(), // файлы комнаты: name -> {type, buf}
+        quiz: newQuiz(),
         sql: [], // таблицы комнаты: [{id, name, script}] — у каждого ученика из них собирается своя база SQLite
       };
       rooms.set(room.code, room);
@@ -338,6 +426,37 @@ wss.on('connection', (ws) => {
         for (const s of room.students.values()) {
           if (s.ws) send(s.ws, { type: 'mode', mode });
         }
+      } else if (msg.type === 'quiz_load') {
+        const text = String(msg.text || '').slice(0, MAX_QUIZ_TEXT);
+        const r = Quiz.parseTest(text);
+        const z = newQuiz();
+        z.text = text; z.questions = r.questions.slice(0, MAX_QUIZ_Q); z.errors = r.errors;
+        z.limitSec = room.quiz.limitSec; z.blind = false;
+        room.quiz = z;
+        toTeachers(room, quizSetMsg(room));
+        pushQuiz(room);
+      } else if (msg.type === 'quiz_open') {
+        const z = room.quiz, i = Math.round(Number(msg.idx));
+        if (i >= 0 && i < z.questions.length) {
+          const q = z.questions[i];
+          z.idx = i; z.phase = 'open'; z.answers = new Map(); z.openedAt = Date.now(); z.lb = false;
+          delete z.results[q.id];
+          if (typeof msg.limitSec === 'number') z.limitSec = Math.max(0, Math.min(3600, Math.round(msg.limitSec)));
+          z.endsAt = z.limitSec ? z.openedAt + z.limitSec * 1000 : 0;
+          pushQuiz(room);
+        }
+      } else if (msg.type === 'quiz_close') {
+        closeQuestion(room);
+      } else if (msg.type === 'quiz_lb') {
+        room.quiz.lb = !!msg.show; pushQuiz(room);
+      } else if (msg.type === 'quiz_blind') {
+        room.quiz.blind = false; pushQuiz(room);   // текст вопроса всегда показывается и ученикам
+      } else if (msg.type === 'quiz_limit') {
+        room.quiz.limitSec = Math.max(0, Math.min(3600, Math.round(Number(msg.sec) || 0)));
+      } else if (msg.type === 'quiz_reset') {
+        const z = room.quiz;
+        z.idx = -1; z.phase = 'idle'; z.answers = new Map(); z.results = {}; z.endsAt = 0; z.lb = false;
+        pushQuiz(room);
       } else if (msg.type === 'media_remove') {
         if (room.media.delete(String(msg.name))) pushMedia(room);
       } else if (msg.type === 'media_clear') {
@@ -499,7 +618,7 @@ wss.on('connection', (ws) => {
       ws.room = room;
       ws.studentId = id;
       room.touched = Date.now();
-      send(ws, { type: 'student_ready', id, text: s.text, files: s.files, output: s.output, tin: s.tin || '', tout: s.tout || '', mode: room.mode, locked: room.locked, hand: !!s.hand, board: boardOf(room), timer: timerMsg(room), task: room.task, sql: room.sql, media: mediaList(room) });
+      send(ws, { type: 'student_ready', id, text: s.text, files: s.files, output: s.output, tin: s.tin || '', tout: s.tout || '', mode: room.mode, locked: room.locked, hand: !!s.hand, board: boardOf(room), timer: timerMsg(room), task: room.task, sql: room.sql, media: mediaList(room), quiz: quizMsg(room, id) });
       toTeachers(room, { type: 'student', student: publicStudent(id, s) });
       if (s.doneAt) pushBoard(room);
       return;
@@ -509,6 +628,17 @@ wss.on('connection', (ws) => {
       const room = ws.room;
       const s = room.students.get(ws.studentId);
       if (!s) return;
+
+      if (msg.type === 'quiz_answer') {
+        const z = room.quiz, q = quizQ(room);
+        if (q && z.phase === 'open' && msg.qid === q.id) {
+          const ans = Quiz.normAnswer(q, msg.ans);
+          if (ans) z.answers.set(ws.studentId, { ans, at: Date.now() }); else z.answers.delete(ws.studentId);
+          for (const t of room.teachers) send(t, { type: 'quiz_progress', answered: z.answers.size, students: room.students.size });
+          send(ws, quizMsg(room, ws.studentId));
+        }
+        return;
+      }
 
       if (msg.type === 'done') {
         const want = !!msg.done;
