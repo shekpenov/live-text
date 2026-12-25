@@ -9,6 +9,8 @@
 <script src="/i18n.js"></script>
 <script src="/theme.js"></script>
 <script src="/windows.js"></script>
+<script src="/holiday.js"></script>
+<link rel="stylesheet" href="/holiday.css">
 <style>
   * { box-sizing: border-box; }
   body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
@@ -416,6 +418,7 @@
         <div class="mi"><span>Размер текста</span><span class="sz"><button class="ibtn sm" id="fsMinus" title="Меньше"><i data-i="minus"></i></button><button class="ibtn sm" id="fsPlus" title="Больше"><i data-i="plus"></i></button></span></div>
         <div class="mi" id="tileCtl"><span>Размер плиток</span><span class="sz"><button class="ibtn sm" id="wMinus" title="Меньше"><i data-i="minus"></i></button><button class="ibtn sm" id="wPlus" title="Больше"><i data-i="plus"></i></button></span></div>
         <div class="mi"><span>Язык</span><span class="langsw"></span></div>
+        <div class="mi link" id="nyToggle" style="white-space:nowrap" title="Снег и гирлянда у вас и у всех учеников комнаты"><span class="mil"><i data-i="snow"></i>Новогоднее оформление</span><span class="sw" id="nySw"></span></div>
         <div class="mi link" id="rxToggle"><span>Реакции учеников</span><span class="sw" id="rxSw"></span></div>
       </div>
     </div>
@@ -841,7 +844,7 @@
     if (ws) { try { ws.onclose = null; ws.onmessage = null; ws.close(); } catch (e) { /* уже закрыт */ } }
     ws = new WebSocket(wsUrl());
     ws.onopen = () => {
-      if (create || !room) ws.send(JSON.stringify({ type: 'teacher_create' }));
+      if (create || !room) ws.send(JSON.stringify({ type: 'teacher_create', holiday: LTHoliday.pref() }));
       else ws.send(JSON.stringify({ type: 'teacher_join', code: room.code, key: room.key }));
     };
     ws.onmessage = (e) => {
@@ -850,6 +853,7 @@
         room = { code: m.code, key: m.key };
         localStorage.setItem('lt_teacher', JSON.stringify(room));
         locked = m.locked;
+        setHoliday(m.holiday);
         mode = m.mode || 'text';
         students.clear();
         board = m.board || [];
@@ -912,6 +916,8 @@
         renderAll();
       } else if (m.type === 'lock') {
         locked = m.locked; updateLock();
+      } else if (m.type === 'holiday') {
+        setHoliday(m.on, true);
       } else if (m.type === 'mode') {
         // код у режимов свой: дописываем правки в прежний режим и берём код нового
         stopTileEdit(); flushEdits();
@@ -1544,6 +1550,8 @@
     URL.revokeObjectURL(a.href);
   };
 
+  function setHoliday(on, remember) { LTHoliday.set(on, remember); $('nySw').classList.toggle('on', !!on); }
+  $('nyToggle').onclick = () => ws.send(JSON.stringify({ type: 'set_holiday', on: !LTHoliday.on }));
   function applyView() {
     syncSeg();
     document.documentElement.style.setProperty('--fs', fs + 'px');

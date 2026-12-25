@@ -31,7 +31,7 @@
     rows.forEach(function (r) {
       var mine = r.id === meId, tr = el('tr', mine ? 'q-lb-me' : '');
       var medal = !big ? String(r.rank) : r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : String(r.rank);
-      tr.appendChild(el('td', 'q-lb-rank' + (r.rank <= 3 ? ' top' : ''), medal));
+      tr.appendChild(el('td', 'q-lb-rank' + (r.rank <= 3 ? ' top' : '') + (!big && r.rank === 1 && r.points > 0 ? ' first' : ''), medal));
       var nm = el('td', 'q-lb-name', r.name); nm.title = r.name; tr.appendChild(nm);
       tr.appendChild(el('td', 'q-lb-right', r.correct + '/' + r.answered));
       tr.appendChild(el('td', 'q-lb-pts', String(r.points)));
@@ -209,7 +209,13 @@
     setInterval(tick, 250);
 
     return {
-      update: function (m) { S.off = m.now - Date.now(); S.msg = m; draw(); },
+      update: function (m) {
+        S.off = m.now - Date.now(); S.msg = m; draw();
+        // верный ответ празднуем один раз и только если вопрос закрыли при ученике, а не до его входа
+        var key = m.q ? m.q.id + ':' + m.idx : null;
+        if (m.phase === 'open') S.seen = key;
+        else if (m.phase === 'closed' && S.seen && S.seen === key) { S.seen = null; if (m.score && m.score.full && cfg.onFull) cfg.onFull(); }
+      },
       redraw: draw
     };
   }

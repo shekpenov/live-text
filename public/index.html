@@ -9,6 +9,7 @@
 <script src="/i18n.js"></script>
 <script src="/theme.js"></script>
 <script src="/windows.js"></script>
+<script src="/holiday.js"></script>
 <style>
   * { box-sizing: border-box; }
   body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
@@ -200,6 +201,7 @@
   }
 </style>
 <link rel="stylesheet" href="/student.css">
+<link rel="stylesheet" href="/holiday.css">
 </head>
 <body class="nb">
 <div class="wrap">
@@ -953,7 +955,7 @@
   };
 
   // ---------- рука и «Я всё» ----------
-  let handUp = false, amDone = false;
+  let handUp = false, amDone = false, lastBoard = [];
   LT.hydrate();
   LT.btn($('handBtn'), 'hand', LTT('Поднять руку')); LT.btn($('doneBtn'), 'check', LTT('Я закончил'));
   function fmtMs(ms) { const t = Math.round(ms / 1000); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); }
@@ -963,10 +965,10 @@
     LT.btn($('handBtn'), 'hand', handUp ? LTT('Опустить руку') : LTT('Поднять руку'));
   }
   function setBoard(list) {
-    list = list || [];
+    list = lastBoard = list || [];
     amDone = list.some((x) => x.id === state.id);
     $('doneBtn').classList.toggle('on', amDone);
-    LT.btn($('doneBtn'), amDone ? 'undo' : 'check', amDone ? LTT('Я ещё не закончил') : LTT('Я закончил'));
+    LT.btn($('doneBtn'), amDone ? 'undo' : LTHoliday.on ? 'gift' : 'check', amDone ? LTT('Я ещё не закончил') : LTT('Я закончил'));
     $('lbCount').textContent = list.length ? String(list.length) : '';
     const b = $('board');
     b.textContent = '';
@@ -1010,13 +1012,16 @@
   let quizObj = null;
   function quizUI() {
     return quizObj || (quizObj = LTQuizUI.student({
-      root: $('quizPane'), send: (o) => wsSend(o), myId: () => state.id,
+      root: $('quizPane'), send: (o) => wsSend(o), myId: () => state.id, onFull: () => LTHoliday.confetti(0.5, 0.6),
       mediaBase: () => '/media/' + state.code + '/'
     }));
   }
   function wsSend(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
   $('handBtn').addEventListener('click', () => { setHand(!handUp); wsSend({ type: 'hand', hand: handUp }); });
-  $('doneBtn').addEventListener('click', () => wsSend({ type: 'done', done: !amDone }));
+  $('doneBtn').addEventListener('click', () => { if (!amDone) LTHoliday.gift(); wsSend({ type: 'done', done: !amDone }); });
+  // новогоднее оформление (holiday.js): до входа — по сезону, в комнате — как решил учитель
+  LTHoliday.onChange(() => setBoard(lastBoard));
+  LTHoliday.initStudent(() => ($('work').classList.contains('hidden') ? 'join' : 'work'));
 
   // ---------- задание ----------
   let taskText = '', tkCollapsed = false;
@@ -1118,6 +1123,7 @@
         // не затираем то, что ученик успел набрать без связи: такой набор отправляем, иначе берём копию с сервера
         [['in', m.tin], ['out', m.tout]].forEach(([k, v]) => { if (typeof v === 'string') { if (unsent[k] || (!v && xcms[k].getValue())) sendTxt(k); else setTxt(k, v); } });
         setMode(m.mode);
+        LTHoliday.set(m.holiday, true); LTHoliday.refresh();
         {
           const lf = readFiles();
           const localEmpty = !lf.html && !lf.css && !lf.js;
@@ -1141,6 +1147,9 @@
         sendOutput();
       } else if (m.type === 'mode') {
         setMode(m.mode);
+        LTHoliday.refresh(); // ширина листа изменилась — изменились и поля для снега
+      } else if (m.type === 'holiday') {
+        LTHoliday.set(m.on, true);
       } else if (m.type === 'media') {
         media = m.media || []; renderMedia(); try { renderPreview(); } catch (e) {}
       } else if (m.type === 'sql') {

@@ -193,6 +193,8 @@ function toTeachers(room, obj) {
 
 // У каждого режима свой код ученика и свой вывод: переключение режима ничего не затирает.
 const CODE_MODES = ['text', 'python', 'sql'];
+// Новогоднее оформление: с 1 декабря по 14 января новые комнаты создаются с ним, учитель может выключить
+const holidaySeason = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 14);
 const emptyCodes = () => ({ text: '', python: '', sql: '' });
 const emptyOuts = () => ({ python: '', sql: '' });
 // режим, к которому относится сообщение: его присылает клиент, иначе — текущий режим комнаты
@@ -350,6 +352,7 @@ function teacherReady(room) {
     key: room.teacherKey,
     mode: room.mode,
     locked: room.locked,
+    holiday: room.holiday,
     students: [...room.students].map(([id, s]) => publicStudent(id, s)),
     board: boardOf(room),
     timer: timerMsg(room),
@@ -391,6 +394,7 @@ wss.on('connection', (ws) => {
         teacherKey: crypto.randomBytes(12).toString('hex'),
         mode: 'text',
         locked: false,
+        holiday: msg.holiday !== false && holidaySeason(),
         students: new Map(),
         teachers: new Set(),
         touched: Date.now(),
@@ -427,6 +431,11 @@ wss.on('connection', (ws) => {
       room.touched = Date.now();
       if (msg.type === 'set_lock') {
         setLocked(room, !!msg.locked, false);
+      } else if (msg.type === 'set_holiday') {
+        room.holiday = !!msg.on;
+        const m = { type: 'holiday', on: room.holiday };
+        toTeachers(room, m);
+        for (const s of room.students.values()) if (s.ws) send(s.ws, m);
       } else if (msg.type === 'set_mode') {
         const mode = MODES.includes(msg.mode) ? msg.mode : 'text';
         room.mode = mode;
@@ -627,7 +636,7 @@ wss.on('connection', (ws) => {
       ws.room = room;
       ws.studentId = id;
       room.touched = Date.now();
-      send(ws, { type: 'student_ready', id, codes: s.codes, files: s.files, outs: s.outs, tin: s.tin || '', tout: s.tout || '', mode: room.mode, locked: room.locked, hand: !!s.hand, board: boardOf(room), timer: timerMsg(room), task: room.task, sql: room.sql, media: mediaList(room), quiz: quizMsg(room, id) });
+      send(ws, { type: 'student_ready', id, codes: s.codes, files: s.files, outs: s.outs, tin: s.tin || '', tout: s.tout || '', mode: room.mode, locked: room.locked, holiday: room.holiday, hand: !!s.hand, board: boardOf(room), timer: timerMsg(room), task: room.task, sql: room.sql, media: mediaList(room), quiz: quizMsg(room, id) });
       toTeachers(room, { type: 'student', student: publicStudent(id, s) });
       if (s.doneAt) pushBoard(room);
       return;

@@ -1,0 +1,49 @@
+/* Новогоднее оформление (holiday.js). Работает только при классе ny на body, обычный вид не меняет. */
+body.nb.ny { --bg:#a9c4d3; --cover:#a5313a; --cover2:#82232b; --snow1:#dbe8ef; --snow2:#f7fafc; }
+:root[data-theme="dark"] body.nb.ny { --bg:#101c2b; --cover:#7c2830; --cover2:#5e1c23; --snow1:#1d3246; --snow2:#2a4459; }
+.ny-scene, .ny-hat { display:none; }
+
+/* ---------- вход ученика ---------- */
+.ny .ny-scene { display:block; position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none; }
+.ny-scene canvas { position:absolute; inset:0; }
+.ny-hills { position:absolute; left:0; bottom:0; width:100%; height:30vh; }
+.ny-hills .h1 { fill:var(--snow1); } .ny-hills .h2 { fill:var(--snow2); }
+.ny-tree { position:absolute; left:calc(50% + 250px); bottom:7vh; height:min(62vh, 560px); }
+.ny-wire { position:absolute; top:0; left:0; right:0; height:36px; }
+.ny-wire::before, .ny-wire::after { content:""; position:absolute; inset:0; background-size:240px 36px; }
+.ny-scene.work > :not(canvas) { display:none; }
+.ny .cover-label { position:relative; }
+.ny .ny-hat { display:block; position:absolute; top:-41px; right:-27px; width:92px; transform:rotate(16deg); pointer-events:none; }
+
+/* ---------- гирлянда: два слоя огоньков загораются по очереди ---------- */
+.ny .topbar, .ny-wire { --a:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%2218%22 viewBox=%220 0 120 18%22%3E%3Cpath d=%22M0 .8Q60 11 120 .8%22 fill=%22none%22 stroke=%22%2346604f%22 stroke-width=%221.200%22/%3E%3Cg transform=%22translate(15 2.8) rotate(10)%22%3E%3Crect x=%22-1.500%22 y=%220%22 width=%223%22 height=%222.500%22 fill=%22%2346604f%22/%3E%3Cpath d=%22M0 2C4 4 3.500 8 0 11C-3.500 8 -4 4 0 2z%22 fill=%22%23d8433f%22/%3E%3C/g%3E%3Cg transform=%22translate(75 5.4) rotate(-4)%22%3E%3Crect x=%22-1.500%22 y=%220%22 width=%223%22 height=%222.500%22 fill=%22%2346604f%22/%3E%3Cpath d=%22M0 2C4 4 3.500 8 0 11C-3.500 8 -4 4 0 2z%22 fill=%22%233f8fc4%22/%3E%3C/g%3E%3C/svg%3E"); --b:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%2218%22 viewBox=%220 0 120 18%22%3E%3Cg transform=%22translate(45 5.4) rotate(4)%22%3E%3Crect x=%22-1.500%22 y=%220%22 width=%223%22 height=%222.500%22 fill=%22%2346604f%22/%3E%3Cpath d=%22M0 2C4 4 3.500 8 0 11C-3.500 8 -4 4 0 2z%22 fill=%22%23f0b23c%22/%3E%3C/g%3E%3Cg transform=%22translate(105 2.8) rotate(-10)%22%3E%3Crect x=%22-1.500%22 y=%220%22 width=%223%22 height=%222.500%22 fill=%22%2346604f%22/%3E%3Cpath d=%22M0 2C4 4 3.500 8 0 11C-3.500 8 -4 4 0 2z%22 fill=%22%233f9c62%22/%3E%3C/g%3E%3C/svg%3E"); }
+.ny #app > header { --a:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%2218%22 viewBox=%220 0 120 18%22%3E%3Cpath d=%22M0 .8Q60 11 120 .8%22 fill=%22none%22 stroke=%22%2346604f%22 stroke-width=%221.200%22/%3E%3Cg transform=%22translate(15 2.8) rotate(10)%22%3E%3Crect x=%22-1.500%22 y=%220%22 width=%223%22 height=%222.500%22 fill=%22%2346604f%22/%3E%3Cpath d=%22M0 2C4 4 3.500 8 0 11C-3.500 8 -4 4 0 2z%22 fill=%22%23d8433f%22/%3E%3C/g%3E%3Cg transform=%22translate(75 5.4) rotate(-4)%22%3E%3Crect x=%22-1.500%22 y=%220%22 width=%223%22 height=%222.500%22 fill=%22%2346604f%22/%3E%3Cpath d=%22M0 2C4 4 3.500 8 0 11C-3.500 8 -4 4 0 2z%22 fill=%22%233f8fc4%22/%3E%3C/g%3E%3C/svg%3E"); --b:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%2218%22 viewBox=%220 0 120 18%22%3E%3Cg transform=%22translate(45 5.4) rotate(4)%22%3E%3Crect x=%22-1.500%22 y=%220%22 width=%223%22 height=%222.500%22 fill=%22%2346604f%22/%3E%3Cpath d=%22M0 2C4 4 3.500 8 0 11C-3.500 8 -4 4 0 2z%22 fill=%22%23f0b23c%22/%3E%3C/g%3E%3Cg transform=%22translate(105 2.8) rotate(-10)%22%3E%3Crect x=%22-1.500%22 y=%220%22 width=%223%22 height=%222.500%22 fill=%22%2346604f%22/%3E%3Cpath d=%22M0 2C4 4 3.500 8 0 11C-3.500 8 -4 4 0 2z%22 fill=%22%233f9c62%22/%3E%3C/g%3E%3C/svg%3E"); }
+.ny .topbar { position:relative; }
+.ny .topbar::before, .ny .topbar::after, .ny #app > header::before, .ny #app > header::after { content:""; position:absolute; left:0; right:0; top:100%; height:14px; background-size:93px 14px; background-repeat:repeat-x; pointer-events:none; z-index:5; }
+.ny .topbar::before, .ny #app > header::before, .ny-wire::before { background-image:var(--a); }
+.ny .topbar::after, .ny #app > header::after, .ny-wire::after { background-image:var(--b); }
+@keyframes ny-glow { 0%, 40% { opacity:1; } 55%, 85% { opacity:.5; } 100% { opacity:1; } }
+.ny-wire::after, .ny-b1 { animation:ny-glow 3.2s infinite; }
+.ny-b2 { animation:ny-glow 3.2s -1.6s infinite; }
+.ny .topbar::after, .ny #app > header::after { animation:ny-glow 6s infinite; }
+
+/* ---------- тест и таблицы: первое место — звезда с ёлки ---------- */
+.ny.nb table.q-lb td.q-lb-rank.first, .ny.nb .rk.r1 { background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22%3E%3Cpath d=%22M20 1l5.800 12.300 13.400 1.700-9.900 9.200 2.600 13.300L20 31l-11.900 6.500 2.600-13.300L.8 15l13.400-1.700z%22 fill=%22%23f0b23c%22/%3E%3C/svg%3E") 0 50% / 30px 30px no-repeat; color:#3a2a08; }
+.ny.nb table.q-lb td.q-lb-rank.first { padding-left:11px; }
+.ny.nb .rk.r1 { background-position:50% 50%; }
+.ny .q-wait::before { content:""; display:block; width:48px; height:110px; margin:-92px 0 18px; background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 110%22%3E%3Cpath d=%22M24 0v56%22 stroke=%22%238a93a8%22 stroke-width=%221.500%22/%3E%3Crect x=%2219%22 y=%2254%22 width=%2210%22 height=%227%22 rx=%221.500%22 fill=%22%23f0b23c%22/%3E%3Ccircle cx=%2224%22 cy=%2282%22 r=%2221%22 fill=%22%23c9353a%22/%3E%3Cpath d=%22M4 76q20 10 40 0M4 88q20 10 40 0%22 fill=%22none%22 stroke=%22%23fffefa%22 stroke-width=%223%22/%3E%3C/svg%3E"); transform-origin:50% 0; animation:ny-swing 3.6s ease-in-out infinite; }
+@keyframes ny-swing { 0%, 100% { transform:rotate(-5deg); } 50% { transform:rotate(5deg); } }
+
+/* ---------- конфетти и подарок ---------- */
+.ny-top { position:fixed; inset:0; z-index:960; pointer-events:none; }
+.ny-gift { position:fixed; inset:0; z-index:950; display:grid; place-items:center; pointer-events:none; }
+.ny-gift svg { width:min(210px, 46vw); overflow:visible; animation:ny-box 2.300s both; }
+.ny-lid { transform-origin:180px 94px; animation:ny-lid 2.300s both; }
+@keyframes ny-box { 0% { transform:scale(.3); opacity:0; } 14% { transform:scale(1.06); opacity:1; } 20%, 26% { transform:none; } 23% { transform:rotate(-3deg); } 82% { opacity:1; transform:none; } 100% { opacity:0; transform:translateY(12px); } }
+@keyframes ny-lid { 0%, 27% { transform:none; } 42% { transform:translate(34px, -44px) rotate(38deg); } 100% { transform:translate(38px, -36px) rotate(42deg); } }
+
+/* справа от обложки нет места — ёлка встаёт под ней */
+@media (max-width: 1000px) { .ny-tree { left:50%; bottom:3vh; height:30vh; transform:translateX(-50%); } }
+@media (max-width: 560px) { .ny.nb #join { margin-top:22px; } .ny .ny-hat { width:60px; top:-24px; right:-13px; } .ny-wire { height:24px; } .ny-wire::before, .ny-wire::after { background-size:160px 24px; } }
+@media (max-width: 800px) { .ny .topbar::before, .ny .topbar::after { height:10px; background-size:67px 10px; } }
+@media (prefers-reduced-motion: reduce) { .ny-wire::after, .ny-b1, .ny-b2, .ny .topbar::after, .ny #app > header::after, .ny .q-wait::before { animation:none; } }
