@@ -776,7 +776,7 @@
   function queueEdit(id, field, value) {
     const k = id + '|' + field;
     lastEdit[k] = Date.now();
-    pending[k] = { type: 'teacher_edit', id, field, value };
+    pending[k] = { type: 'teacher_edit', id, field, mode, value };
     clearTimeout(editTimers[k]);
     editTimers[k] = setTimeout(() => flushEdit(k), 120);
     const st = students.get(id);
@@ -913,13 +913,18 @@
       } else if (m.type === 'lock') {
         locked = m.locked; updateLock();
       } else if (m.type === 'mode') {
+        // код у режимов свой: дописываем правки в прежний режим и берём код нового
+        stopTileEdit(); flushEdits();
+        Object.keys(lastEdit).forEach((k) => delete lastEdit[k]);
         mode = m.mode;
+        (m.students || []).forEach((s) => students.set(s.id, s));
         $('modeSel').value = mode;
         if (mode !== 'text' && tileW < 420) tileW = 420;
         applyView();
         sqlActivate();
         renderAll();
         if (focusId) fillModal();
+        if (mcm) mcm.clearHistory(); // чтобы Ctrl+Z не вернул код прежнего режима
       } else if (m.type === 'error' && m.reason === 'server_full') {
         intentionalClose = true; ws.close(); intentionalClose = false;
         alert(LTT('Сервер переполнен: открыто слишком много комнат. Закройте старые вкладки учителя или попробуйте через несколько минут.'));

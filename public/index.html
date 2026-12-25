@@ -399,25 +399,28 @@
   }
 
   // ---------- код / текст ----------
-  const edOf = (m) => (m === 'python' && cm ? cm : m === 'sql' && scm ? scm : tcm);
-  function getCode() { return edOf(mode).getValue(); }
-  function setCode(v) {
-    silent = true;
-    if (tcm.getValue() !== v) tcm.setValue(v);
-    if (cm && cm.getValue() !== v) cm.setValue(v);
-    if (scm && scm.getValue() !== v) scm.setValue(v);
-    silent = false;
+  // У режимов «Текст», Python и SQL код свой. Редактор режима создаётся при первом входе в него, до этого код лежит в codes.
+  const CODE_MODES = ['text', 'python', 'sql'];
+  const codes = { text: '', python: '', sql: '' };
+  const edOf = (m) => (m === 'python' ? cm : m === 'sql' ? scm : m === 'text' ? tcm : null);
+  function codeOf(m) { const ed = edOf(m); return ed ? ed.getValue() : codes[m]; }
+  function setCode(m, v) {
+    codes[m] = v;
+    const ed = edOf(m);
+    if (ed && ed.getValue() !== v) { silent = true; ed.setValue(v); silent = false; }
   }
   // unsent.* — ученик что-то набрал, а до сервера это ещё не дошло (например, пропала связь).
   // При переподключении такой набор не затирается копией с сервера, а отправляется.
-  const unsent = { text: false, files: false, in: false, out: false };
-  function scheduleSend() {
-    unsent.text = true;
+  const unsent = { text: false, python: false, sql: false, files: false, in: false, out: false };
+  const codeUnsent = () => CODE_MODES.some((m) => unsent[m]);
+  function scheduleSend(m) {
+    unsent[m] = true;
     clearTimeout(sendTimer);
     sendTimer = setTimeout(sendNow, 120);
   }
   function sendNow() {
-    if (ws && ws.readyState === 1) { ws.send(JSON.stringify({ type: 'text', text: getCode() })); unsent.text = false; }
+    if (!ws || ws.readyState !== 1) return;
+    CODE_MODES.forEach((m) => { if (unsent[m]) { ws.send(JSON.stringify({ type: 'text', mode: m, text: codeOf(m) })); unsent[m] = false; } });
   }
   // редактор для режима «Текст» (в CodeMirror, чтобы можно было выделять правки учителя)
   const tcm = CodeMirror($('textHost'), { value: '', mode: 'text/plain', lineWrapping: true, placeholder: LTT('Пишите здесь...'), spellcheck: true });
@@ -427,7 +430,7 @@
   LT.zoom($('sqlRes'), { key: 'sql-res' });
   LT.zoom($('schemaBox'), { key: 'sql-schema' });
   LT.zoomFrame($('preview'), 'html-page');
-  tcm.on('change', () => { if (!silent) scheduleSend(); });
+  tcm.on('change', () => { if (!silent) scheduleSend('text'); });
 
   // файлы input.txt и output.txt для режима Python (скрыты по умолчанию; программа видит их как обычные файлы)
   const xcms = {};
@@ -459,11 +462,7 @@
     if (m !== 'python' && m !== 'html' && m !== 'sql' && m !== 'quiz') m = 'text';
     if (m === mode && $('work').dataset.init) return;
     $('work').dataset.init = '1';
-    if (mode === 'python') {
-      if (cm) { silent = true; tcm.setValue(cm.getValue()); silent = false; }
-      if (pyState !== 'idle') stopCode(true);
-    }
-    if (mode === 'sql' && scm) { silent = true; tcm.setValue(scm.getValue()); silent = false; }
+    if (mode === 'python' && pyState !== 'idle') { stopCode(true); sendOutput(); }
     mode = m;
     $('textPane').classList.toggle('hidden', m !== 'text');
     $('pyPane').classList.toggle('hidden', m !== 'python');
@@ -479,13 +478,11 @@
     if (m === 'text') setTimeout(() => tcm.refresh(), 0);
     if (m === 'python') {
       initEditor();
-      silent = true; cm.setValue(tcm.getValue()); silent = false;
       initPython();
       setTimeout(() => cm.refresh(), 0);
     }
     if (m === 'sql') {
       initSqlEditor();
-      silent = true; scm.setValue(tcm.getValue()); silent = false;
       sqlEnsure();
       setTimeout(() => scm.refresh(), 0);
     }
@@ -497,7 +494,7 @@
   function initEditor() {
     if (cm) return;
     cm = CodeMirror($('editorHost'), {
-      value: tcm.getValue(),
+      value: codes.python,
       mode: 'python',
       lineNumbers: true,
       indentUnit: 4,
@@ -512,7 +509,7 @@
       }
     });
     LT.zoom($('editorHost'), { cm, key: 'py-code' });
-    cm.on('change', () => { if (!silent) scheduleSend(); });
+    cm.on('change', () => { if (!silent) scheduleSend('python'); });
   }
 
   // ---------- терминал ----------
@@ -548,7 +545,7 @@
     outTimer = setTimeout(() => { outTimer = null; sendOutput(); }, 200);
   }
   function sendOutput() {
-    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'output', output: mode === 'sql' ? sqlText : termText, state: mode === 'sql' ? (sqlBusy ? 'running' : 'idle') : pyState }));
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'output', mode, output: mode === 'sql' ? sqlText : termText, state: mode === 'sql' ? (sqlBusy ? 'running' : 'idle') : pyState }));
   }
 
   function showInput() {
@@ -657,7 +654,7 @@
     clearTerm();
     winPy.reveal('out');
     setPyState('running');
-    pyWorker.postMessage({ type: 'run', code: getCode(), txt: txtVals() });
+    pyWorker.postMessage({ type: 'run', code: codeOf('python'), txt: txtVals() });
   }
 
   function stopCode(noRestart) {
@@ -825,13 +822,14 @@
     return { from, to };
   }
 
-  function onTeacherEdit(field, value) {
+  function onTeacherEdit(field, value, m) {
     value = String(value || '');
     let r;
     if (field === 'text') {
-      const act = edOf(mode);
-      r = applyTeacher(act, value);
-      [tcm, cm, scm].forEach((o) => { if (o && o !== act && o.getValue() !== value) { silent = true; o.setValue(value); silent = false; } });
+      if (!CODE_MODES.includes(m)) return;
+      codes[m] = value;
+      const act = edOf(m);
+      r = act && applyTeacher(act, value);
       if (r) act.scrollIntoView(r.to, 80);
     } else if (hdocs && hdocs[field]) {
       r = applyTeacher(hdocs[field], value);
@@ -888,11 +886,11 @@
   function initSqlEditor() {
     if (scm) return;
     scm = CodeMirror($('sqlEditorHost'), {
-      value: tcm.getValue(), mode: 'text/x-sqlite', lineNumbers: true, indentUnit: 2, matchBrackets: true, autoCloseBrackets: true,
+      value: codes.sql, mode: 'text/x-sqlite', lineNumbers: true, indentUnit: 2, matchBrackets: true, autoCloseBrackets: true,
       extraKeys: { 'Ctrl-Enter': () => runSql(), 'Cmd-Enter': () => runSql(), Tab: (c) => c.execCommand('insertSoftTab'), 'Shift-Tab': (c) => c.execCommand('indentLess') }
     });
     LT.zoom($('sqlEditorHost'), { cm: scm, key: 'sql-code' });
-    scm.on('change', () => { if (!silent) scheduleSend(); });
+    scm.on('change', () => { if (!silent) scheduleSend('sql'); });
     scm.setOption('readOnly', locked ? 'nocursor' : false);
   }
   function sqlStatus(t) { $('sqlStatus').textContent = t; }
@@ -1065,10 +1063,10 @@
   // ---------- смена языка: страница перезагружается, поэтому сначала отправляем всё набранное ----------
   LTT.guard = () => {
     if (!joined) { try { sessionStorage.setItem('lt_join', JSON.stringify([$('code').value, $('name').value])); } catch (e) { /* без хранилища */ } return true; }
-    if (unsent.text) sendNow();
+    if (codeUnsent()) sendNow();
     if (unsent.files) sendFiles();
     ['in', 'out'].forEach((k) => { if (unsent[k]) sendTxt(k); });
-    if (unsent.text || unsent.files || unsent.in || unsent.out) { alert(LTT('Нет связи с сервером, последние изменения ещё не отправлены. Смените язык, когда связь появится.')); return false; }
+    if (codeUnsent() || unsent.files || unsent.in || unsent.out) { alert(LTT('Нет связи с сервером, последние изменения ещё не отправлены. Смените язык, когда связь появится.')); return false; }
     if (mode === 'python' && pyState !== 'idle') return confirm(LTT('Программа выполняется и будет остановлена. Сменить язык?'));
     if (mode === 'sql') return confirm(LTT('Страница обновится, и ваши изменения в таблицах базы пропадут. Сменить язык?'));
     return true;
@@ -1128,15 +1126,18 @@
           if (!localEmpty && (unsent.files || serverEmpty)) sendFiles();
           else setFiles(sf);
         }
-        if (!unsent.text && (getCode() === '' || m.text !== '')) setCode(m.text);
-        if (termText === '' && m.output) { termText = m.output; renderTerm(); }
+        CODE_MODES.forEach((k) => {
+          const v = (m.codes || {})[k] || '', local = codeOf(k);
+          if (unsent[k] || (local && !v)) unsent[k] = true; else setCode(k, v);
+        });
+        if (termText === '' && m.outs && m.outs.python) { termText = m.outs.python; renderTerm(); }
         applyLock(m.locked);
         setHand(m.hand);
         setBoard(m.board);
         setTimerState(m.timer);
         setTask(m.task, false);
         setStatus(true);
-        if (getCode() !== m.text) sendNow();
+        sendNow();
         sendOutput();
       } else if (m.type === 'mode') {
         setMode(m.mode);
@@ -1148,7 +1149,7 @@
       } else if (m.type === 'lock') {
         applyLock(m.locked);
       } else if (m.type === 'set_text') {
-        setCode(m.text);
+        CODE_MODES.forEach((k) => setCode(k, m.text));
         if (m.files) setFiles(m.files);
         if (typeof m.tin === 'string') setTxt('in', m.tin);
         if (typeof m.tout === 'string') setTxt('out', m.tout);
@@ -1166,7 +1167,7 @@
       } else if (m.type === 'hand') {
         setHand(m.hand);
       } else if (m.type === 'teacher_edit') {
-        onTeacherEdit(m.field, m.value);
+        onTeacherEdit(m.field, m.value, m.mode);
       } else if (m.type === 'kicked') {
         closedByKick = true;
         localStorage.removeItem('lt_student');

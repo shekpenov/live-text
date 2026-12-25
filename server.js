@@ -191,8 +191,16 @@ function toTeachers(room, obj) {
   for (const t of room.teachers) send(t, obj);
 }
 
+// У каждого режима свой код ученика и свой вывод: переключение режима ничего не затирает.
+const CODE_MODES = ['text', 'python', 'sql'];
+const emptyCodes = () => ({ text: '', python: '', sql: '' });
+const emptyOuts = () => ({ python: '', sql: '' });
+// режим, к которому относится сообщение: его присылает клиент, иначе — текущий режим комнаты
+const codeMode = (room, msg) => (CODE_MODES.includes(msg.mode) ? msg.mode : room.mode);
+
 function publicStudent(id, s) {
-  return { id, name: s.name, text: s.text, files: s.files, output: s.output, tin: s.tin || '', tout: s.tout || '', state: s.state, online: s.online, ts: s.ts, hand: !!s.hand, handAt: s.handAt || 0 };
+  const m = s.room.mode;
+  return { id, name: s.name, text: s.codes[m] || '', files: s.files, output: s.outs[m] || '', tin: s.tin || '', tout: s.tout || '', state: s.state, online: s.online, ts: s.ts, hand: !!s.hand, handAt: s.handAt || 0 };
 }
 
 // Таймер комнаты — конечный автомат. state: idle (не запущен) → running ⇄ paused → finished (время вышло).
@@ -422,7 +430,7 @@ wss.on('connection', (ws) => {
       } else if (msg.type === 'set_mode') {
         const mode = MODES.includes(msg.mode) ? msg.mode : 'text';
         room.mode = mode;
-        toTeachers(room, { type: 'mode', mode });
+        toTeachers(room, { type: 'mode', mode, students: [...room.students].map(([id, s]) => publicStudent(id, s)) });
         for (const s of room.students.values()) {
           if (s.ws) send(s.ws, { type: 'mode', mode });
         }
@@ -479,9 +487,9 @@ wss.on('connection', (ws) => {
         pushSql(room);
       } else if (msg.type === 'clear_all') {
         for (const [id, s] of room.students) {
-          s.text = '';
+          s.codes = emptyCodes();
           s.files = emptyFiles();
-          s.output = '';
+          s.outs = emptyOuts();
           s.tin = '';
           s.tout = '';
           s.state = 'idle';
@@ -566,11 +574,12 @@ wss.on('connection', (ws) => {
         // учитель правит код/текст ученика: сохраняем и отправляем ученику
         const s = room.students.get(msg.id);
         const field = msg.field;
-        if (s && ['text', 'html', 'css', 'js'].includes(field) && typeof msg.value === 'string') {
-          if (field === 'text') s.text = msg.value.slice(0, MAX_TEXT);
+        const cmode = codeMode(room, msg);
+        if (s && ['text', 'html', 'css', 'js'].includes(field) && typeof msg.value === 'string' && (field !== 'text' || CODE_MODES.includes(cmode))) {
+          if (field === 'text') s.codes[cmode] = msg.value.slice(0, MAX_TEXT);
           else s.files = { ...s.files, [field]: msg.value.slice(0, MAX_FILE) };
           s.ts = Date.now();
-          if (s.ws) send(s.ws, { type: 'teacher_edit', field, value: field === 'text' ? s.text : s.files[field] });
+          if (s.ws) send(s.ws, { type: 'teacher_edit', field, mode: cmode, value: field === 'text' ? s.codes[cmode] : s.files[field] });
           toTeachers(room, { type: 'student', student: publicStudent(msg.id, s) });
         }
       } else if (msg.type === 'kick') {
@@ -607,7 +616,7 @@ wss.on('connection', (ws) => {
           return;
         }
         id = crypto.randomBytes(8).toString('hex');
-        room.students.set(id, { name, text: '', files: emptyFiles(), output: '', tin: '', tout: '', state: 'idle', online: true, ts: Date.now(), ws: null, doneAt: 0, hand: false, handAt: 0 });
+        room.students.set(id, { room, name, codes: emptyCodes(), files: emptyFiles(), outs: emptyOuts(), tin: '', tout: '', state: 'idle', online: true, ts: Date.now(), ws: null, doneAt: 0, hand: false, handAt: 0 });
       }
       const s = room.students.get(id);
       if (s.ws && s.ws !== ws) s.ws.close();
@@ -618,7 +627,7 @@ wss.on('connection', (ws) => {
       ws.room = room;
       ws.studentId = id;
       room.touched = Date.now();
-      send(ws, { type: 'student_ready', id, text: s.text, files: s.files, output: s.output, tin: s.tin || '', tout: s.tout || '', mode: room.mode, locked: room.locked, hand: !!s.hand, board: boardOf(room), timer: timerMsg(room), task: room.task, sql: room.sql, media: mediaList(room), quiz: quizMsg(room, id) });
+      send(ws, { type: 'student_ready', id, codes: s.codes, files: s.files, outs: s.outs, tin: s.tin || '', tout: s.tout || '', mode: room.mode, locked: room.locked, hand: !!s.hand, board: boardOf(room), timer: timerMsg(room), task: room.task, sql: room.sql, media: mediaList(room), quiz: quizMsg(room, id) });
       toTeachers(room, { type: 'student', student: publicStudent(id, s) });
       if (s.doneAt) pushBoard(room);
       return;
@@ -679,7 +688,9 @@ wss.on('connection', (ws) => {
       }
       if (msg.type === 'text') {
         if (room.locked) return;
-        s.text = String(msg.text || '').slice(0, MAX_TEXT);
+        const cmode = codeMode(room, msg);
+        if (!CODE_MODES.includes(cmode)) return;
+        s.codes[cmode] = String(msg.text || '').slice(0, MAX_TEXT);
       } else if (msg.type === 'files') {
         if (room.locked) return;
         const f = msg.files || {};
@@ -693,7 +704,8 @@ wss.on('connection', (ws) => {
         const v = String(msg.txt || '').slice(0, MAX_TXT);
         if (msg.which === 'out') s.tout = v; else s.tin = v;
       } else if (msg.type === 'output') {
-        s.output = String(msg.output || '').slice(-MAX_OUT);
+        const omode = msg.mode || room.mode;
+        if (omode === 'python' || omode === 'sql') s.outs[omode] = String(msg.output || '').slice(-MAX_OUT);
         s.state = STATES.includes(msg.state) ? msg.state : 'idle';
       } else {
         return;
