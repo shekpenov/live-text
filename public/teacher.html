@@ -1555,7 +1555,8 @@
 
   // ---------- кнопки ----------
   $('createBtn').onclick = () => { $('startErr').textContent = ''; connect(true); };
-  $('backBtn').onclick = () => { $('startErr').textContent = ''; connect(false); };
+  // связь закрытой вкладки сервер отпускает не сразу, поэтому по нажатию забираем комнату себе; второе окно, если оно есть, увидит предупреждение
+  $('backBtn').onclick = () => { $('startErr').textContent = ''; takeRoom = true; connect(false); };
   function showStart() {
     $('start').classList.remove('hidden');
     $('backBtn').classList.toggle('hidden', !room);
