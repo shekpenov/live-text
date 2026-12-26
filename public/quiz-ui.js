@@ -11,27 +11,18 @@
     return (q.type === 'single' ? LTT('Один ответ') : q.type === 'match' ? LTT('Соответствие') : LTT('Несколько ответов')) + ' · ' + LTT('до 1000 баллов');
   }
 
-  // ---------- звук: короткие тона рисует браузер, файлов нет ----------
-  var SND = 'lt_quiz_mute', ac = null, muted = false;
+  // ---------- звук: эффекты из public/sounds, играет LT.sfx ----------
+  var SND = 'lt_quiz_mute', muted = false;
   try { muted = localStorage.getItem(SND) === '1'; } catch (e) { /* без хранилища */ }
-  function audio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) { ac = null; } return ac; }
-  // браузер разрешает звук только после первого нажатия на странице
-  ['pointerdown', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { if (!muted) audio(); }, { passive: true }); });
-  function tone(freq, at, len, vol, type) {
-    if (muted || !audio() || ac.state !== 'running') return;
-    var t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
-    o.type = type || 'triangle'; o.frequency.value = freq;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + len + 0.03);
-  }
+  function play(name, vol, at) { if (!muted) window.LT.sfx(name, vol, at); }
   var sound = {
-    count: function () { tone(520, 0, 0.18, 0.25); },
-    go: function () { tone(1040, 0, 0.45, 0.28); },
-    tick: function () { tone(880, 0, 0.07, 0.12, 'square'); },
-    good: function () { tone(660, 0, 0.16); tone(880, 0.13, 0.16); tone(1320, 0.26, 0.35); },
-    bad: function () { tone(300, 0, 0.2); tone(220, 0.18, 0.35); },
-    warn: function () { tone(440, 0, 0.16, 0.25, 'square'); tone(440, 0.24, 0.16, 0.25, 'square'); },
-    podium: function () { tone(392, 0, 0.3); tone(523, 0.9, 0.3); tone(659, 1.8, 0.25); tone(784, 2.05, 0.25); tone(1047, 2.3, 0.9, 0.28); }
+    count: function () { play('count', 0.5); },
+    go: function () { play('go', 0.6); },
+    tick: function () { play('tick', 0.5); },
+    good: function () { play('good', 0.7); },
+    bad: function () { play('bad', 0.4); },
+    warn: function () { play('warn', 0.7); },
+    podium: function () { play('step', 0.6); play('step', 0.6, 0.9); play('first', 0.7, 1.8); } // места выходят 3 → 2 → 1
   };
   function muteBtn(cls) {
     var b = el('button', cls); b.type = 'button';
@@ -178,20 +169,20 @@
     function drawGate() {
       var on = needGate(); gate.classList.toggle('hidden', !on); gateCount = null;
       if (!on) return;
-      var m = S.msg, w = m.me ? m.me.warns || 0 : 0, box = el('div', 'qg-box');
+      var m = S.msg, w = S.away ? Math.max(1, m.me && m.me.warns || 0) : 0, no = Q.warnNo(w), box = el('div', 'qg-box');
       gate.textContent = ''; gate.appendChild(box);
       if (m.phase === 'ready') { gateCount = counter(S); box.appendChild(gateCount); }
-      var h = S.away && w ? (w > Q.MAX_WARN ? LTT('Половина баллов снята') : LTT('Предупреждение ') + w + LTT(' из ') + Q.MAX_WARN) : LTT('Тест идёт в полном экране');
+      var h = S.away && w ? (!no ? LTT('Половина баллов снята') : LTT('Предупреждение ') + no + LTT(' из ') + Q.MAX_WARN) : LTT('Тест идёт в полном экране');
       box.appendChild(el('h2', S.away && w ? 'bad' : '', h));
-      box.appendChild(el('p', '', S.away && w > Q.MAX_WARN ? LTT('Вы вышли из теста больше трёх раз. Вернитесь и отвечайте дальше.')
+      box.appendChild(el('p', '', S.away && w && !no ? LTT('Предупреждения начинаются заново: после трёх следующий выход снимет ещё половину.')
         : S.away && w ? LTT('Вы вышли из теста. После трёх предупреждений следующий выход снимет половину баллов.')
         : LTT('Не выходите из него, не переключайте вкладки и не сворачивайте окно. После трёх предупреждений снимается половина баллов.')));
       var b = el('button', 'qg-go', S.away ? LTT('Вернуться в тест') : LTT('Начать отвечать')); b.type = 'button';
       b.onclick = function () { goFs(true).then(function () { S.away = false; drawGate(); }); };
       box.appendChild(b);
     }
-    function leave() {
-      if (!guarded() || needGateNow()) return;
+    function leave(force) {
+      if (!guarded() || S.away || (!force && needGateNow())) return;
       S.away = true; cfg.send({ type: 'quiz_away' }); sound.warn(); drawGate();
     }
     function needGateNow() { return !gate.classList.contains('hidden'); } // вопрос уже закрыт окном — второй раз не считаем
@@ -232,6 +223,7 @@
       if (m.idx >= 0) head.appendChild(el('span', 'q-prog', LTT('Вопрос ') + (m.idx + 1) + LTT(' из ') + m.total));
       timerEl = el('span', 'q-timer'); head.appendChild(timerEl);
       if (m.me) { var me = el('span', 'q-me'); me.textContent = m.me.points + ' ' + plural(m.me.points, LTT('балл'), LTT('балла'), LTT('баллов')) + LTT(' · место ') + m.me.rank; if (m.me.half) { me.className += ' half'; me.title = LTT('Половина баллов снята за выходы из теста'); } head.appendChild(me); }
+      if (m.proctor && m.me && m.me.warns && m.phase !== 'finished') head.appendChild(el('span', 'q-warns' + (m.me.half ? ' bad' : ''), LTT('Выходы: ') + Q.warnNo(m.me.warns) + LTT(' из ') + Q.MAX_WARN + (m.me.half ? ' · ' + LTT('минус половина баллов') + (m.me.half > 1 ? ' ×' + m.me.half : '') : '')));
       head.appendChild(muteBtn('q-snd'));
       wrap.appendChild(head);
 
@@ -374,11 +366,13 @@
       update: function (m) {
         var was = S.msg ? S.msg.phase : null, key = m.run + ':' + m.idx;
         S.off = m.now - Date.now(); S.msg = m;
-        if (m.phase === 'ready' && was !== 'ready') { S.away = document.hidden || !document.hasFocus() && !!was && fsOn(); if (m.proctor && cfg.active()) goFs(false); }
+        if (m.phase === 'ready' && was !== 'ready') { S.away = false; if (m.proctor && cfg.active()) goFs(false); }
         if (m.phase === 'open' && was === 'ready') sound.go();
         if (m.phase !== 'ready' && m.phase !== 'open') S.away = false;
         if (m.phase === 'finished') exitFs();
         draw(); drawGate();
+        // отсчёт закончился, а ученик всё ещё на другой вкладке — это выход; просто неактивное окно в полном экране — нет
+        if (m.phase === 'open' && was === 'ready' && document.hidden) leave(true);
         // верный ответ празднуем один раз и только если вопрос закрыли при ученике, а не до его входа
         if (m.phase === 'open') S.seen = key;
         else if (m.phase === 'closed' && S.seen === key) {
@@ -536,7 +530,10 @@
     function openDlg() { ta.value = T.text || ''; resBox.textContent = ''; if (ta.value) check(); dlg.classList.remove('hidden'); ta.focus(); }
 
     // ---- панель управления
-    function button(label, cls, fn, title) { var b = el('button', 'tb ' + (cls || '')); b.textContent = label; b.type = 'button'; if (title) b.title = title; b.onclick = fn; return b; }
+    function button(label, cls, fn, title) { var b = el('button', 'tb ' + (cls || '')); var ic = /^[■↻▶◀]|▶$/.exec(label), t = label.replace(/^[■↻▶◀]\s*|\s*▶$/g, '');
+      if (ic) { window.LT.btn(b, { '■': 'stop', '↻': 'reset', '◀': 'left', '▶': t && ic.index === 0 ? 'play' : 'right' }[ic[0]], t); if (!t) b.setAttribute('aria-label', title); } else b.textContent = label;
+      b.type = 'button'; if (title) b.title = title; b.onclick = fn; return b; }
+    // верхняя строка — ход теста, нижняя — настройки
     function drawBar() {
       var m = T.msg, n = T.qs.length, phase = m ? m.phase : 'idle', cur = m ? m.idx : -1;
       var given = m && m.qstats ? Object.keys(m.qstats).length : 0;
@@ -544,17 +541,19 @@
       var sig = [n, phase, cur, T.sel, T.limit, T.report, T.key, m && m.proctor, given > 0].join();
       if (sig === barSig) return;
       barSig = sig; bar.textContent = '';
-      bar.appendChild(button(LTT('Загрузить тест'), '', openDlg));
-      if (!n) return;
+      if (!n) return; // большая кнопка загрузки стоит посреди экрана
+      var row = el('div', 'qt-row'), set = el('div', 'qt-row qt-set');
+      bar.appendChild(row); bar.appendChild(set);
+      set.appendChild(button(LTT('Загрузить тест'), 'sm', openDlg));
       if (phase === 'finished') {
-        bar.appendChild(button(LTT('Начать тест заново'), '', function () { if (confirm(LTT('Обнулить баллы и результаты всех вопросов?'))) { T.sel = 0; cfg.send({ type: 'quiz_reset' }); } }));
-        bar.appendChild(el('span', 'spacer')); bar.appendChild(muteBtn('tb')); return;
+        row.appendChild(button(LTT('Начать тест заново'), '', function () { if (confirm(LTT('Обнулить баллы и результаты всех вопросов?'))) { T.sel = 0; cfg.send({ type: 'quiz_reset' }); } }));
+        set.appendChild(muteBtn('tb sm')); return;
       }
       var g = el('div', 'qt-grp');
       g.appendChild(button('◀', 'sm', function () { T.sel = Math.max(0, T.sel - 1); draw(); }, LTT('Предыдущий')));
       g.appendChild(el('span', 'qt-cnt', (T.sel + 1) + ' / ' + n));
       g.appendChild(button('▶', 'sm', function () { T.sel = Math.min(n - 1, T.sel + 1); draw(); }, LTT('Следующий')));
-      bar.appendChild(g);
+      row.appendChild(g);
       var lim = el('div', 'qt-lim'); lim.appendChild(document.createTextNode(LTT('Время: ')));
       [[15, LTT('15 сек')], [30, LTT('30 сек')], [60, LTT('1 мин')], [90, LTT('1,5 мин')], [120, LTT('2 мин')], [0, LTT('Без лимита')]].forEach(function (p) {
         var b = button(p[1], 'sm' + (T.limit === p[0] ? ' active' : ''), function () { T.limit = p[0]; cfg.send({ type: 'quiz_limit', sec: p[0] }); drawBar(); }, p[0] ? LTT('Время на вопрос') : LTT('Без ограничения времени. Баллы снижаются от 1000 до 500 за первую минуту'));
@@ -566,24 +565,24 @@
       own.onchange = function () { var v = Math.round(Number(own.value)); if (!v) return; T.limit = Math.max(5, Math.min(3600, v)); cfg.send({ type: 'quiz_limit', sec: T.limit }); barSig = ''; setTimeout(drawBar, 150); };
       own.onkeydown = function (e) { if (e.key === 'Enter') own.blur(); };
       lim.appendChild(own);
-      bar.appendChild(lim);
+      set.appendChild(lim);
       if (phase === 'ready') {
-        bar.appendChild(button(LTT('Отменить запуск'), '', function () { cfg.send({ type: 'quiz_close' }); }));
+        row.appendChild(button(LTT('Отменить запуск'), '', function () { cfg.send({ type: 'quiz_close' }); }));
       } else if (phase === 'open') {
-        bar.appendChild(button(LTT('■ Закрыть и показать результат'), 'danger', function () { cfg.send({ type: 'quiz_close' }); }));
+        row.appendChild(button(LTT('■ Закрыть и показать результат'), 'primary', function () { cfg.send({ type: 'quiz_close' }); }));
       } else {
         var lab = phase === 'closed' && T.sel === cur ? LTT('↻ Запустить заново') : LTT('▶ Запустить вопрос ') + (T.sel + 1);
-        bar.appendChild(button(lab, 'ok', function () { cfg.send({ type: 'quiz_open', idx: T.sel, limitSec: T.limit }); }));
-        if (phase === 'closed' && cur >= 0 && cur < n - 1 && T.sel === cur) bar.appendChild(button(LTT('Следующий ▶'), '', function () { T.sel = cur + 1; cfg.send({ type: 'quiz_open', idx: T.sel, limitSec: T.limit }); }, LTT('Сразу запустить следующий вопрос')));
+        row.appendChild(button(lab, phase === 'closed' && T.sel === cur && cur < n - 1 ? '' : 'primary', function () { cfg.send({ type: 'quiz_open', idx: T.sel, limitSec: T.limit }); }));
+        if (phase === 'closed' && cur >= 0 && cur < n - 1 && T.sel === cur) row.appendChild(button(LTT('Следующий ▶'), 'primary', function () { T.sel = cur + 1; cfg.send({ type: 'quiz_open', idx: T.sel, limitSec: T.limit }); }, LTT('Сразу запустить следующий вопрос')));
       }
-      bar.appendChild(el('span', 'spacer'));
-      bar.appendChild(button(T.report ? LTT('Скрыть отчёт') : LTT('Отчёт'), T.report ? 'active' : '', function () { T.report = !T.report; draw(); }, LTT('Баллы учеников и статистика по каждому вопросу')));
-      if (given || phase === 'open') bar.appendChild(button(LTT('Завершить тест'), 'danger', function () { if (confirm(LTT('Завершить тест? Ученики увидят подиум и разбор своих ответов. Запускать вопросы дальше будет нельзя.'))) { T.report = false; cfg.send({ type: 'quiz_finish' }); } }));
+      row.appendChild(el('span', 'spacer'));
+      row.appendChild(button(T.report ? LTT('Скрыть отчёт') : LTT('Отчёт'), T.report ? 'active' : '', function () { T.report = !T.report; draw(); }, LTT('Баллы учеников и статистика по каждому вопросу')));
+      if (given || phase === 'open') row.appendChild(button(LTT('Завершить тест'), 'dsoft', function () { if (confirm(LTT('Завершить тест? Ученики увидят подиум и разбор своих ответов. Запускать вопросы дальше будет нельзя.'))) { T.report = false; cfg.send({ type: 'quiz_finish' }); } }));
       function chk(label, val, fn, title) { var l = el('label', 'qt-chk'); var c = el('input'); c.type = 'checkbox'; c.checked = val; c.onchange = function () { fn(c.checked); }; l.appendChild(c); l.appendChild(document.createTextNode(' ' + label)); if (title) l.title = title; return l; }
-      bar.appendChild(chk(LTT('Показать ключ мне'), T.key, function (v) { T.key = v; draw(); }, LTT('Отметить правильные ответы в предпросмотре (не включайте при показе экрана)')));
-      bar.appendChild(chk(LTT('Следить за вкладками'), !m || m.proctor, function (v) { cfg.send({ type: 'quiz_proctor', on: v }); }, LTT('Полный экран у учеников, предупреждения за выход из теста, больше трёх — минус половина баллов')));
-      bar.appendChild(muteBtn('tb sm'));
-      bar.appendChild(button(LTT('Сбросить баллы'), 'dsoft', function () { if (confirm(LTT('Обнулить баллы и результаты всех вопросов?'))) cfg.send({ type: 'quiz_reset' }); }));
+      set.appendChild(chk(LTT('Показать ключ мне'), T.key, function (v) { T.key = v; draw(); }, LTT('Отметить правильные ответы в предпросмотре (не включайте при показе экрана)')));
+      set.appendChild(chk(LTT('Следить за вкладками'), !m || m.proctor, function (v) { cfg.send({ type: 'quiz_proctor', on: v }); }, LTT('Полный экран у учеников, предупреждения за выход из теста, больше трёх — минус половина баллов')));
+      set.appendChild(muteBtn('tb sm'));
+      set.appendChild(button(LTT('Сбросить баллы'), 'sm dsoft', function () { if (confirm(LTT('Обнулить баллы и результаты всех вопросов?'))) cfg.send({ type: 'quiz_reset' }); }));
     }
 
     // ---- навигатор по вопросам

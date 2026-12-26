@@ -61,7 +61,7 @@
       W = cv.width = window.innerWidth; HH = cv.height = window.innerHeight;
       side = 0; var n = weak ? 35 : 90;
       if (where() !== 'join') {
-        var r = document.getElementById('work').getBoundingClientRect();
+        var r = document.getElementById(document.body.classList.contains('mode-quiz') ? 'quizPane' : 'work').getBoundingClientRect();
         side = Math.floor(r.left); n = side < 24 ? 0 : weak ? 10 : 24; // узкие поля — снег не нужен
       }
       n = Math.round(n * cut); fl = [];

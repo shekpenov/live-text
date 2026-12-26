@@ -65,6 +65,7 @@ app.use((req, res, next) => {
 // Тяжёлые библиотеки (Pyodide ~13 МБ, sql.js, CodeMirror) меняются редко — браузер держит их неделю, не спрашивая сервер.
 // Если обновите файлы в public/vendor, ученикам может понадобиться Ctrl+F5.
 app.use('/vendor', express.static(path.join(__dirname, 'public', 'vendor'), { maxAge: '7d' }));
+app.use('/sounds', express.static(path.join(__dirname, 'public', 'sounds'), { maxAge: '1d' }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/teacher', (req, res) =>
   res.sendFile(path.join(__dirname, 'public', 'teacher.html'))
@@ -248,7 +249,7 @@ function checkTimers() {
     if (t.state === 'running' && t.duration && elapsedOf(room) >= t.duration) {
       t.acc = t.duration; t.state = 'finished';
       pushTimer(room);
-      if (!room.locked) setLocked(room, true, true);
+      if (room.mode === 'text' && !room.locked) setLocked(room, true, true); // код можно дописывать и после таймера
     }
   }
 }
@@ -326,8 +327,8 @@ function quizBoard(room) {
       if (!x) continue;
       pts += x.points; if (x.full) ok++; if (x.answered) { ans++; ms += x.ms; }
     }
-    const warns = z.warns.get(id) || 0, half = z.proctor && warns > Quiz.MAX_WARN; // слишком много выходов из теста — минус половина
-    rows.push({ id, name: s.name, points: half ? Math.round(pts / 2) : pts, correct: ok, answered: ans, ms, warns, half, online: !!s.ws });
+    const warns = z.warns.get(id) || 0, half = z.proctor ? Quiz.halves(warns) : 0; // каждый четвёртый выход из теста — минус половина
+    rows.push({ id, name: s.name, points: Math.round(pts / Math.pow(2, half)), correct: ok, answered: ans, ms, warns, half, online: !!s.ws });
   }
   rows.sort((a, b) => b.points - a.points || b.correct - a.correct || a.ms - b.ms || a.name.localeCompare(b.name));
   rows.forEach((r, i) => { r.rank = i > 0 && rows[i - 1].points === r.points && rows[i - 1].correct === r.correct && rows[i - 1].ms === r.ms ? rows[i - 1].rank : i + 1; });
@@ -517,6 +518,7 @@ wss.on('connection', (ws) => {
       } else if (msg.type === 'set_mode') {
         const mode = MODES.includes(msg.mode) ? msg.mode : 'text';
         room.mode = mode;
+        if (mode !== 'text') unlockIfTimer(room);
         toTeachers(room, { type: 'mode', mode, students: [...room.students].map(([id, s]) => publicStudent(id, s)) });
         for (const s of room.students.values()) {
           if (s.ws) send(s.ws, { type: 'mode', mode });
@@ -766,7 +768,7 @@ wss.on('connection', (ws) => {
       if (msg.type === 'quiz_away') {
         // вышел из полного экрана, переключил вкладку или свернул окно во время вопроса
         const z = room.quiz, now = Date.now();
-        if (room.mode !== 'quiz' || !z.proctor || (z.phase !== 'open' && z.phase !== 'ready') || now - (s.awayAt || 0) < 1500) return;
+        if (room.mode !== 'quiz' || !z.proctor || (z.phase !== 'open' && z.phase !== 'ready') || now - (s.awayAt || 0) < 300) return;
         s.awayAt = now;
         z.warns.set(ws.studentId, (z.warns.get(ws.studentId) || 0) + 1);
         send(ws, quizMsg(room, ws.studentId));

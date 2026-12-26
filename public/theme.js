@@ -17,6 +17,14 @@
     apply();
     window.dispatchEvent(new Event('lt-theme'));
   };
+  // цвет режима: верхняя полоса (.band) закрашивается новым цветом поверх прежнего
+  LT.setMode = function (m) {
+    var root = document.documentElement, old = root.getAttribute('data-mode');
+    if (old === m) return;
+    if (old) root.style.setProperty('--prev', getComputedStyle(root).getPropertyValue('--mode'));
+    root.setAttribute('data-mode', m);
+    if (old) document.querySelectorAll('.band').forEach(function (b) { b.classList.remove('sweep'); void b.offsetWidth; b.classList.add('sweep'); });
+  };
   // <svg> с иконкой из /icons.svg
   LT.ic = function (n) { return '<svg class="ic" aria-hidden="true"><use href="/icons.svg#i-' + n + '"/></svg>'; };
   // кнопка: иконка + подпись (подпись — обычный текст)
@@ -30,10 +38,20 @@
     });
   };
 
-  // ---------- звук окончания таймера (три коротких сигнала) ----------
-  var _ac = null;
-  function actx() { try { var A = window.AudioContext || window.webkitAudioContext; if (!A) return null; if (!_ac) _ac = new A(); if (_ac.state === 'suspended') _ac.resume(); return _ac; } catch (e) { return null; } }
-  ['pointerdown', 'keydown'].forEach(function (ev) { window.addEventListener(ev, function () { actx(); }, { once: true, capture: true }); });
+  // ---------- звуки: public/sounds/*.wav, чтобы заменить звук, положите файл с тем же именем ----------
+  var _ac = null, SFX = ['count', 'go', 'tick', 'good', 'bad', 'warn', 'step', 'first', 'hand'], raw = {}, bufs = {};
+  function actx() { try { var A = window.AudioContext || window.webkitAudioContext; if (!A) return null; if (!_ac) { _ac = new A(); SFX.forEach(decode); } if (_ac.state === 'suspended') _ac.resume(); return _ac; } catch (e) { return null; } }
+  function decode(n) { if (_ac && raw[n]) { var d = raw[n]; raw[n] = null; _ac.decodeAudioData(d, function (b) { bufs[n] = b; }, function () { /* без звука */ }); } }
+  window.addEventListener('load', function () {
+    SFX.forEach(function (n) { fetch('/sounds/' + n + '.wav').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (d) { raw[n] = d; decode(n); }).catch(function () { /* без звука */ }); });
+  });
+  // браузер разрешает звук только после первого нажатия на странице
+  ['pointerdown', 'keydown'].forEach(function (ev) { window.addEventListener(ev, function () { actx(); }, { passive: true, capture: true }); });
+  LT.sfx = function (name, vol, at) {
+    var c = actx(); if (!c || c.state !== 'running' || !bufs[name]) return;
+    var s = c.createBufferSource(), g = c.createGain(); s.buffer = bufs[name]; g.gain.value = vol || 0.6;
+    s.connect(g); g.connect(c.destination); s.start(c.currentTime + (at || 0));
+  };
 
   // ---------- масштаб отдельных окон: Ctrl + колёсико ----------
   var ZMIN = 0.5, ZMAX = 3;
@@ -86,15 +104,8 @@
     });
   };
 
-  LT.chime = function () {
-    var c = actx(); if (!c) return;
-    [0, 0.28, 0.56].forEach(function (d, i) {
-      var o = c.createOscillator(), g = c.createGain(), t = c.currentTime + d;
-      o.type = 'sine'; o.frequency.value = i === 2 ? 1175 : 880;
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
-      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.26);
-    });
-  };
+  // время урока вышло: три звонка
+  LT.chime = function () { [0, 0.45, 0.9].forEach(function (d) { LT.sfx('good', 0.7, d); }); };
 
   // ---------- реакции: всплывают снизу слева ----------
   LT.reaction = function (emoji, name, rid) {

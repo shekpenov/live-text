@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="/holiday.css">
 <style>
   * { box-sizing: border-box; }
-  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  body { margin:0; font-family: var(--font); background:var(--bg); color:var(--text); }
   header { position:sticky; top:0; z-index:35; background:var(--card); box-shadow:0 1px 8px rgba(20,30,60,.1); padding:6px 12px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
   .rl { display:block; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
   .chipbox { display:flex; flex-direction:column; cursor:pointer; padding:3px 12px; border-radius:10px; background:var(--soft); }
@@ -22,7 +22,7 @@
   .urlv { font-weight:600; font-size:14px; line-height:1.4; }
   .meta { font-size:13px; color:var(--muted); }
   .spacer, .grow { flex:1; }
-  button { padding:8px 13px; font-size:14px; border:0; border-radius:9px; background:var(--accent); color:#fff; cursor:pointer; }
+  button { padding:8px 13px; font-size:14px; border:0; border-radius:9px; background:var(--accent); color:var(--on-accent); cursor:pointer; }
   button.sec { background:var(--soft2); color:var(--text); }
   button.ghost { background:var(--soft); color:var(--text); }
   button.warn { background:var(--warn); }
@@ -43,7 +43,7 @@
   .pop .mi.dng { color:var(--danger); }
   .pop hr { border:0; border-top:1px solid var(--line2); margin:6px 0; }
   .pop .mi .sz button { padding:4px 10px; margin-left:4px; }
-  .bdg { background:var(--warn); color:#fff; border-radius:10px; padding:0 7px; font-size:12px; margin-left:5px; }
+  .bdg { background:var(--warn); color:var(--ink); border-radius:10px; padding:0 7px; font-size:12px; margin-left:5px; }
   .bdg:empty { display:none; }
   .layout { display:grid; grid-template-columns:minmax(0, 1fr) 300px; gap:16px; padding:16px 18px; align-items:start; }
   .layout.noside { grid-template-columns:minmax(0, 1fr); }
@@ -91,7 +91,7 @@
   .x:hover { color:var(--danger); }
   pre { margin:0; font-family: inherit; }
   .tx { padding:10px 12px; white-space:pre-wrap; word-break:break-word; font-size:var(--fs, 15px); line-height:1.45; overflow:auto; min-height:60px; max-height:var(--h, 320px); }
-  .tx.mono, .tm, .mcode, .mterm { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+  .tx.mono, .tm, .mcode, .mterm { font-family: var(--mono); }
   .tx.mono { font-size:calc(var(--fs, 15px) - 1px); min-height:110px; }
   .tx:empty::before { content:"—"; color:var(--muted); }
   .tm { background:var(--term-bg); color:var(--term-fg); border-top:1px solid var(--term-bd); padding:9px 12px; white-space:pre-wrap; word-break:break-word; font-size:calc(var(--fs, 15px) - 1px); line-height:1.4; overflow:auto; max-height:calc(var(--h, 320px) * .55); min-height:48px; border-radius:0 0 10px 10px; }
@@ -106,7 +106,7 @@
   .tpv { display:block; width:100%; height:var(--h, 320px); border:0; background:#fff; border-radius:0 0 10px 10px; pointer-events:none; }
   .mtabs { display:flex; gap:4px; }
   .mtabs button { padding:6px 14px; font-size:13px; font-weight:600; border-radius:8px 8px 0 0; background:var(--soft2); color:var(--text); }
-  .mtabs button.active { background:var(--accent); color:#fff; }
+  .mtabs button.active { background:var(--accent); color:var(--on-accent); }
   .mprev { flex:1; min-height:0; width:100%; border:1.5px solid var(--line2); border-radius:10px; background:#fff; }
   .prow { display:flex; align-items:center; gap:10px; }
   .prow .grow { flex:1; }
@@ -127,16 +127,16 @@
   .hhead b { font-size:17px; }
   .chk { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:5px; cursor:pointer; }
   .hcode { flex:1; min-height:0; border:1.5px solid var(--line2); border-radius:0 10px 10px 10px; overflow:hidden; background:var(--card); }
-  .hcode .CodeMirror { height:100%; font-size:var(--fs, 15px); font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+  .hcode .CodeMirror { height:100%; font-size:var(--fs, 15px); font-family: var(--mono); }
   .hcode .chg { background:var(--hl); border-radius:2px; }
   .mtabs button.pulse::after { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--warn); margin-left:6px; }
   .hprev { flex:1; min-height:0; width:100%; border:1.5px solid var(--line2); border-radius:10px; background:#fff; }
   .hcon { margin-top:6px; background:var(--term-bg); color:var(--term-fg); border:1px solid var(--term-bd); border-radius:10px; max-height:28%; min-height:60px; display:flex; flex-direction:column; }
   .hconh { display:flex; justify-content:space-between; align-items:center; padding:4px 10px; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
   .hconh button { background:var(--soft2); color:var(--text); padding:2px 8px; font-size:11px; border-radius:6px; }
-  #hConOut { overflow:auto; padding:0 10px 8px; font:13px/1.45 ui-monospace, "Cascadia Code", Consolas, monospace; white-space:pre-wrap; word-break:break-word; }
-  #hConOut .error { color:#ff8a8a; }
-  #hConOut .warn { color:#ffd479; }
+  #hConOut { overflow:auto; padding:0 10px 8px; font:13px/1.45 var(--mono); white-space:pre-wrap; word-break:break-word; }
+  #hConOut .error { color:var(--term-err); }
+  #hConOut .warn { color:var(--warnfg); }
   .hbtn { background:var(--warnbg); color:var(--warnfg); padding:1px 7px; font-size:14px; border-radius:20px; animation:hpulse 1.2s ease-in-out infinite; }
   .tile.hand, .sitem.hand { border-color:var(--warn); }
   .sitem.hand { background:var(--warnbg); }
@@ -186,20 +186,20 @@
   .sitem .hnd { display:inline-flex; color:var(--warn); padding:0 2px; }
   .hbtn { display:inline-flex; align-items:center; justify-content:center; padding:2px 8px; color:var(--warnfg); }
   .edbtn { padding:4px 11px; font-size:12px; background:var(--soft2); color:var(--text); }
-  .edbtn.on { background:var(--warn); color:#fff; }
-  .hcode.editing, .mcm.editing { border-color:var(--warn); box-shadow:0 0 0 2px rgba(224,154,26,.25); }
+  .edbtn.on { background:var(--warn); color:var(--ink); }
+  .hcode.editing, .mcm.editing { border-color:var(--warn); box-shadow:0 0 0 2px rgba(255,197,61,.45); }
   .mcm { flex:1; min-height:0; border:1.5px solid var(--line2); border-radius:10px; overflow:hidden; background:var(--soft); }
   .mcm .CodeMirror { height:100%; background:transparent; font-size:var(--fs, 15px); line-height:1.5; }
-  .mcm.mono .CodeMirror { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+  .mcm.mono .CodeMirror { font-family: var(--mono); }
   .mcm.mono .CodeMirror { font-size:calc(var(--fs, 15px) + 1px); }
   .edhint { display:none !important; }
   .edbtn, .chk { white-space:nowrap; }
   .hhead { flex-wrap:wrap; gap:8px; }
   .tile .tx { cursor:text; }
-  .tile.editing { border-color:var(--warn); box-shadow:0 0 0 2px rgba(224,154,26,.25); }
+  .tile.editing { border-color:var(--warn); box-shadow:0 0 0 2px rgba(255,197,61,.45); }
   .tcm .CodeMirror { height:auto; background:transparent; font-size:var(--fs, 15px); line-height:1.45; }
   .tcm .CodeMirror-scroll { max-height:var(--h, 320px); min-height:60px; }
-  .tcm.mono .CodeMirror { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size:calc(var(--fs, 15px) - 1px); }
+  .tcm.mono .CodeMirror { font-family: var(--mono); font-size:calc(var(--fs, 15px) - 1px); }
   .tcm { padding:4px 0; }
   @media (max-width: 1000px) {
     .layout { grid-template-columns:minmax(0, 1fr); }
@@ -260,14 +260,14 @@
   .sqlp b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
   .sqlp.bad { background:var(--dangerbg); color:var(--danger); }
   .sqlp .ibtn { width:26px; height:26px; flex:none; }
-  .sqlsch { margin:8px 0 6px; font:12px/1.45 ui-monospace, Consolas, monospace; color:var(--muted); }
+  .sqlsch { margin:8px 0 6px; font:12px/1.45 var(--mono); color:var(--muted); }
   .sqlsch div { margin-bottom:3px; word-break:break-word; }
   .sqlsch b { color:var(--text); }
   #sqlClearBtn { width:100%; justify-content:center; }
   .dlgbg { position:fixed; inset:0; background:var(--overlay, rgba(15,20,35,.55)); z-index:40; display:flex; align-items:center; justify-content:center; padding:16px; }
   .dlg { background:var(--card); color:var(--text); border-radius:14px; width:min(760px, 100%); max-height:92vh; overflow:auto; padding:16px 18px 14px; display:flex; flex-direction:column; gap:12px; box-shadow:var(--shadow); }
   .dlg-h { display:flex; align-items:center; justify-content:space-between; font-size:18px; }
-  .dlg textarea { width:100%; resize:vertical; border:1.5px solid var(--line); border-radius:10px; padding:10px; background:var(--card); color:var(--text); font:13px/1.45 ui-monospace, Consolas, monospace; }
+  .dlg textarea { width:100%; resize:vertical; border:1.5px solid var(--line); border-radius:10px; padding:10px; background:var(--card); color:var(--text); font:13px/1.45 var(--mono); }
   .dlg-row { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; }
   .dlg-row label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); }
   .dlg-row label.chk { flex-direction:row; align-items:center; gap:6px; color:var(--text); font-size:13px; padding-bottom:7px; }
@@ -275,7 +275,7 @@
   .dlg-prev { overflow:auto; max-height:240px; border:1px solid var(--line); border-radius:8px; }
   .dlg-prev:empty { display:none; }
   .dlg-prev .pi { padding:8px 10px; font-size:13px; color:var(--muted); border-bottom:1px solid var(--line); }
-  .dlg-prev table { border-collapse:collapse; font:12px/1.35 ui-monospace, Consolas, monospace; min-width:100%; }
+  .dlg-prev table { border-collapse:collapse; font:12px/1.35 var(--mono); min-width:100%; }
   .dlg-prev th { background:var(--soft2); text-align:left; padding:5px 9px; white-space:nowrap; position:sticky; top:0; }
   .dlg-prev th small { font-weight:400; color:var(--muted); margin-left:5px; }
   .dlg-prev td { padding:4px 9px; border-top:1px solid var(--line); white-space:nowrap; max-width:220px; overflow:hidden; text-overflow:ellipsis; }
@@ -299,7 +299,7 @@
   .tf { display:none; background:var(--term-bg2); color:var(--term-fg2); border-top:1px solid var(--term-bd); padding:6px 12px 8px; font-size:calc(var(--fs, 15px) - 2px); line-height:1.4; border-radius:0 0 10px 10px; }
   .tf .tfp + .tfp { margin-top:6px; }
   .tf b { display:block; font:600 11px system-ui, sans-serif; letter-spacing:.06em; text-transform:uppercase; color:var(--term-lab); margin-bottom:2px; }
-  .tf pre { margin:0; font-family:ui-monospace, "Cascadia Code", Consolas, monospace; white-space:pre-wrap; word-break:break-word; max-height:96px; overflow:auto; }
+  .tf pre { margin:0; font-family:var(--mono); white-space:pre-wrap; word-break:break-word; max-height:96px; overflow:auto; }
   .tf pre.empty { color:var(--term-lab); font-style:italic; }
   .grid.showtxt .tf { display:block; }
   .grid.showtxt .tile.hascode > .tm { border-radius:0; }
@@ -368,15 +368,19 @@
   .tmt-txt { white-space:pre-wrap; margin-bottom:6px; } .tmt-txt.bad { color:var(--term-err); }
   @media (max-width: 800px) { .hview.tp { height:auto; } .hview.tp .modal.inline { height:80vh; flex:none; } }
 </style>
+<link rel="stylesheet" href="/teacher.css">
 </head>
 <body>
 
-<div id="start" class="start">
-  <div class="langsw"></div>
-  <h2>Панель учителя</h2>
-  <p style="color:#6b7385">Создайте комнату, раздайте ученикам код и адрес сайта.</p>
+<div id="start" class="gate">
+  <div class="gate-form">
+  <div class="gate-tools"><div class="langsw"></div></div>
+  <h1>Панель учителя</h1>
+  <p>Создайте комнату, раздайте ученикам код и адрес сайта.</p>
   <button id="createBtn">Создать комнату</button>
-  <div id="startErr" style="color:#d93b3b;margin-top:12px;font-size:14px"></div>
+  <div id="startErr" class="starterr" role="alert"></div>
+  </div>
+  <ul class="stripes" aria-hidden="true"><li>Текст</li><li>Python</li><li>SQL</li><li>HTML</li><li>Тест</li></ul>
 </div>
 
 <div id="busy" class="busy hidden" role="alertdialog" aria-labelledby="busyT">
@@ -385,7 +389,7 @@
 </div>
 
 <div id="app" class="hidden">
-  <header>
+  <header class="band">
     <div class="chipbox" id="codeBox" title="Нажмите, чтобы скопировать код">
       <span class="rl">Код комнаты</span><span class="code" id="code">----</span>
     </div>
@@ -465,7 +469,7 @@
         </div>
       </div>
     </div>
-    <div id="empty" class="empty">Ждём учеников. Пусть зайдут на сайт и введут код <b id="code2"></b></div>
+    <div id="empty" class="empty">Ждём учеников. Пусть зайдут на сайт и введут код <b id="code2"></b><span id="url2"></span></div>
   </main>
   <aside class="side" id="side">
     <div class="card" id="timerCard">
@@ -597,14 +601,7 @@
 
   // ---------- рука и лидерборд ----------
   function fmtMs(ms) { const t = Math.round(ms / 1000); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); }
-  function beep() {
-    try {
-      const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-      const c = new A(), o = c.createOscillator(), g = c.createGain();
-      o.frequency.value = 880; g.gain.value = 0.08; o.connect(g); g.connect(c.destination);
-      o.start(); o.stop(c.currentTime + 0.18); setTimeout(() => c.close(), 400);
-    } catch (e) { /* без звука */ }
-  }
+  function beep() { LT.sfx('hand', 0.5); }
   function focusStudent(id) {
     if (isList()) { pick(id); return; }
     const t = $('grid').querySelector('[data-id="' + id + '"]');
@@ -841,7 +838,7 @@
     applyDiff(tEd.cm.getDoc(), s.text || '', true);
   }
 
-  $('url').textContent = location.host;
+  $('url').textContent = location.host; $('url2').textContent = location.host;
 
   function wsUrl() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host; }
 
@@ -1150,7 +1147,7 @@
   let showTxt = false;
   try { showTxt = localStorage.getItem('lt_txt') === '1'; } catch (e) { /* без хранилища */ }
   const txtOn = () => showTxt && mode === 'python';
-  const isList = () => mode === 'html' || view === 'list';
+  const isList = () => mode === 'html' || (view === 'list' && mode !== 'quiz'); // в тесте списка учеников нет, иначе окно ответа закрывало бы вопрос
   const isCode = () => mode === 'python' || mode === 'sql'; // режимы «код + результат»
   const cmMode = () => (mode === 'python' ? 'python' : mode === 'sql' ? 'text/x-sqlite' : null);
   function mountInline(on) {
@@ -1190,6 +1187,8 @@
   function layout() {
     const qz = mode === 'quiz';
     $('quizView').classList.toggle('hidden', !qz);
+    $('chBoard').classList.toggle('hidden', qz); // «Кто закончил» в тесте не используется
+    if (qz && $('side').dataset.show === 'board') closeCard();
     if (qz) { quizT(); $('grid').classList.add('hidden'); $('hview').classList.add('hidden'); $('tileCtl').classList.add('hidden'); $('viewSeg').classList.add('hidden'); return; }
     placeList();
     $('grid').classList.toggle('feed', view === 'feed');
@@ -1583,7 +1582,7 @@
   function setHoliday(on, remember) { LTHoliday.set(on, remember); $('nySw').classList.toggle('on', !!on); }
   $('nyToggle').onclick = () => ws.send(JSON.stringify({ type: 'set_holiday', on: !LTHoliday.on }));
   function applyView() {
-    syncSeg();
+    syncSeg(); LT.setMode(mode);
     document.documentElement.style.setProperty('--fs', fs + 'px');
     document.documentElement.style.setProperty('--w', tileW + 'px');
     document.documentElement.style.setProperty('--h', Math.round(tileW * 0.9) + 'px');

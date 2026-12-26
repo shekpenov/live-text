@@ -1,19 +1,21 @@
 /* Новогоднее оформление (holiday.js). Работает только при классе ny на body, обычный вид не меняет. */
-body.nb.ny { --bg:#a9c4d3; --cover:#a5313a; --cover2:#82232b; --snow1:#dbe8ef; --snow2:#f7fafc; }
-:root[data-theme="dark"] body.nb.ny { --bg:#101c2b; --cover:#7c2830; --cover2:#5e1c23; --snow1:#1d3246; --snow2:#2a4459; }
+body.nb.ny { --bg:#b3d0e4; --snow1:#dbe8f1; --snow2:#f7fafc; }
+:root[data-theme="dark"] body.nb.ny { --bg:#101c2b; --snow1:#1d3246; --snow2:#2a4459; }
 .ny-scene, .ny-hat { display:none; }
 
 /* ---------- вход ученика ---------- */
+/* цветные полосы уступают место зимней сцене, форма остаётся на своём месте */
+.ny.nb #join .stripes { visibility:hidden; }
 .ny .ny-scene { display:block; position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none; }
 .ny-scene canvas { position:absolute; inset:0; }
 .ny-hills { position:absolute; left:0; bottom:0; width:100%; height:30vh; }
 .ny-hills .h1 { fill:var(--snow1); } .ny-hills .h2 { fill:var(--snow2); }
-.ny-tree { position:absolute; left:calc(50% + 250px); bottom:7vh; height:min(62vh, 560px); }
+.ny-tree { position:absolute; left:73%; bottom:7vh; height:min(72vh, 640px); transform:translateX(-50%); }
 .ny-wire { position:absolute; top:0; left:0; right:0; height:36px; }
 .ny-wire::before, .ny-wire::after { content:""; position:absolute; inset:0; background-size:240px 36px; }
 .ny-scene.work > :not(canvas) { display:none; }
 .ny .cover-label { position:relative; }
-.ny .ny-hat { display:block; position:absolute; top:-41px; right:-27px; width:92px; transform:rotate(16deg); pointer-events:none; }
+.ny .ny-hat { display:none; }
 
 /* ---------- гирлянда: два слоя огоньков загораются по очереди ---------- */
 .ny .topbar, .ny-wire { --a:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%2218%22 viewBox=%220 0 120 18%22%3E%3Cpath d=%22M0 .8Q60 11 120 .8%22 fill=%22none%22 stroke=%22%2346604f%22 stroke-width=%221.200%22/%3E%3Cg transform=%22translate(15 2.8) rotate(10)%22%3E%3Crect x=%22-1.500%22 y=%220%22 width=%223%22 height=%222.500%22 fill=%22%2346604f%22/%3E%3Cpath d=%22M0 2C4 4 3.500 8 0 11C-3.500 8 -4 4 0 2z%22 fill=%22%23d8433f%22/%3E%3C/g%3E%3Cg transform=%22translate(75 5.4) rotate(-4)%22%3E%3Crect x=%22-1.500%22 y=%220%22 width=%223%22 height=%222.500%22 fill=%22%2346604f%22/%3E%3Cpath d=%22M0 2C4 4 3.500 8 0 11C-3.500 8 -4 4 0 2z%22 fill=%22%233f8fc4%22/%3E%3C/g%3E%3C/svg%3E"); --b:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%2218%22 viewBox=%220 0 120 18%22%3E%3Cg transform=%22translate(45 5.4) rotate(4)%22%3E%3Crect x=%22-1.500%22 y=%220%22 width=%223%22 height=%222.500%22 fill=%22%2346604f%22/%3E%3Cpath d=%22M0 2C4 4 3.500 8 0 11C-3.500 8 -4 4 0 2z%22 fill=%22%23f0b23c%22/%3E%3C/g%3E%3Cg transform=%22translate(105 2.8) rotate(-10)%22%3E%3Crect x=%22-1.500%22 y=%220%22 width=%223%22 height=%222.500%22 fill=%22%2346604f%22/%3E%3Cpath d=%22M0 2C4 4 3.500 8 0 11C-3.500 8 -4 4 0 2z%22 fill=%22%233f9c62%22/%3E%3C/g%3E%3C/svg%3E"); }
@@ -43,7 +45,7 @@ body.nb.ny { --bg:#a9c4d3; --cover:#a5313a; --cover2:#82232b; --snow1:#dbe8ef; -
 @keyframes ny-lid { 0%, 27% { transform:none; } 42% { transform:translate(34px, -44px) rotate(38deg); } 100% { transform:translate(38px, -36px) rotate(42deg); } }
 
 /* справа от обложки нет места — ёлка встаёт под ней */
-@media (max-width: 1000px) { .ny-tree { left:50%; bottom:3vh; height:30vh; transform:translateX(-50%); } }
-@media (max-width: 560px) { .ny.nb #join { margin-top:22px; } .ny .ny-hat { width:60px; top:-24px; right:-13px; } .ny-wire { height:24px; } .ny-wire::before, .ny-wire::after { background-size:160px 24px; } }
+@media (max-width: 860px) { .ny-tree { left:50%; bottom:1vh; height:30vh; } }
+@media (max-width: 560px) { .ny-wire { height:24px; } .ny-wire::before, .ny-wire::after { background-size:160px 24px; } }
 @media (max-width: 800px) { .ny .topbar::before, .ny .topbar::after { height:10px; background-size:67px 10px; } }
 @media (prefers-reduced-motion: reduce) { .ny-wire::after, .ny-b1, .ny-b2, .ny .topbar::after, .ny #app > header::after, .ny .q-wait::before { animation:none; } }
