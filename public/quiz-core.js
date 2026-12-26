@@ -217,6 +217,14 @@
     return null;
   }
 
+  // к уже закреплённому ответу was можно только добавить
+  function lockAnswer(q, was, a) {
+    var ans = normAnswer(q, a);
+    if (!was || !ans) return was || ans;
+    if (q.type === 'single') return was;
+    return normAnswer(q, q.type === 'multi' ? was.concat(ans) : Object.assign({}, ans, was));
+  }
+
   // 0 / 1 / 2 за множественный выбор: доля = (верно выбрано − лишних) / число правильных
   function scoreAnswer(q, a) {
     var ans = normAnswer(q, a), max = q.max, pts = 0;
@@ -350,5 +358,5 @@
     return { id: q.id, n: q.n, type: q.type, text: q.text, options: q.options, items: q.items, max: q.max };
   }
 
-  return { parseTest: parseTest, mapImages: mapImages, svgUrl: svgUrl, MAX_TEXT: 1200000, scoreAnswer: scoreAnswer, speedPoints: speedPoints, MAX_POINTS: MAX_POINTS, MAX_WARN: MAX_WARN, halves: halves, warnNo: warnNo, normAnswer: normAnswer, stats: stats, render: render, publicQuestion: publicQuestion, LET: LET };
+  return { parseTest: parseTest, mapImages: mapImages, svgUrl: svgUrl, MAX_TEXT: 1200000, scoreAnswer: scoreAnswer, speedPoints: speedPoints, MAX_POINTS: MAX_POINTS, MAX_WARN: MAX_WARN, halves: halves, warnNo: warnNo, normAnswer: normAnswer, lockAnswer: lockAnswer, stats: stats, render: render, publicQuestion: publicQuestion, LET: LET };
 });

@@ -234,14 +234,14 @@ button > span { min-width:0; }
 .q-opt[role=button] { cursor:pointer; }
 .q-opt[role=button]:hover { border-color:var(--text); }
 .q-opt.sel { border-color:var(--text); background:var(--mode-soft); }
-.q-opt[role=button].sel { background:var(--mode); color:var(--on-mode); }
+.q-locked .q-opt.sel { background:var(--mode); color:var(--on-mode); }
 .q-opt.right { border-color:var(--ok); background:var(--okbg); }
 .q-opt.wrong { border-color:var(--danger); background:var(--dangerbg); }
 .q-bar { position:absolute; left:0; top:0; bottom:0; background:var(--soft2); z-index:0; transition:width .5s; }
 .q-opt.right .q-bar { background:var(--ok); opacity:.24; }
 .q-opt > *:not(.q-bar) { position:relative; z-index:1; }
 .q-k { flex:none; width:40px; height:40px; border-radius:5px; background:var(--text); color:var(--card); font-family:var(--display); font-weight:700; display:flex; align-items:center; justify-content:center; font-size:21px; }
-.q-opt[role=button].sel .q-k { background:var(--ink); color:#fff; } .q-opt.right .q-k { background:var(--ok); color:var(--on-ok); } .q-opt.wrong .q-k { background:var(--danger); color:var(--on-danger); }
+.q-locked .q-opt.sel .q-k { background:var(--ink); color:#fff; } .q-opt.right .q-k { background:var(--ok); color:var(--on-ok); } .q-opt.wrong .q-k { background:var(--danger); color:var(--on-danger); }
 .q-ot { flex:1; min-width:0; }
 .q-ot .q-rich p { margin:0; }
 .q-st { display:flex; flex-direction:column; align-items:flex-end; line-height:1.15; font-variant-numeric:tabular-nums; }

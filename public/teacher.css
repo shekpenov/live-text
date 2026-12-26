@@ -1,6 +1,8 @@
 /* Панель учителя: оформление поверх раскладки из teacher.html. Цвета режимов и общие части — в ui.css. */
 .gate p { margin:-12px 0 28px; max-width:44ch; font-size:18px; line-height:1.5; color:var(--muted); }
 #createBtn { align-self:flex-start; height:60px; padding:0 32px; border-radius:6px; font-size:19px; font-weight:700; }
+#backBtn { align-self:flex-start; height:52px; margin-top:12px; padding:0 24px; border:2px solid var(--line); border-radius:6px; background:none; color:var(--text); font-size:17px; font-weight:600; font-variant-numeric:tabular-nums; }
+#backBtn:hover { border-color:var(--text); background:var(--soft2); }
 .starterr { min-height:24px; margin-top:12px; color:var(--danger); font-weight:600; }
 button { border-radius:6px; }
 button:hover { filter:none; }

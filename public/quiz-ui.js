@@ -133,7 +133,7 @@
           var cnt = opt.perItem[it.k][o.k], n = opt.answered;
           c.textContent = ''; c.appendChild(el('span', 'q-cl', o.k)); c.appendChild(el('span', 'q-cp', pct(cnt, n) + '%'));
         }
-        if (opt.onPick) c.onclick = function () { opt.onPick(it.k, o.k); };
+        if (opt.onPick && !(opt.sel && opt.sel[it.k])) c.onclick = function () { opt.onPick(it.k, o.k); };
         else c.disabled = true;
         chips.appendChild(c);
       });
@@ -206,7 +206,10 @@
         S.qid = q.id + ':' + m.run;
         S.sel = q.type === 'multi' ? [] : q.type === 'match' ? {} : null;
       }
+      if (S.synced === m) return; // перерисовка без новых данных не должна отменять свежее нажатие
+      S.synced = m;
       if (m.mine !== undefined) S.sel = m.mine; // сервер подтвердил (или после перезахода)
+      else if (m.phase === 'open' && S.sel && (typeof S.sel === 'string' || Object.keys(S.sel).length)) sendAns(q); // нажатие не дошло (пропадала связь) — отправляем ещё раз
     }
     function sendAns(q) {
       var a = S.sel;
@@ -261,7 +264,7 @@
           if (closed && res) { if (res.correct === o.k) cls.push('right'); else if (S.sel === o.k) cls.push('wrong'); }
           list.appendChild(optRow(o, base(), {
             cls: cls.join(' '), hideText: hideText,
-            onClick: open ? function () { S.sel = o.k; sendAns(q); draw(); } : null,
+            onClick: open && !S.sel ? function () { S.sel = o.k; sendAns(q); draw(); } : null, // первое нажатие окончательное
             count: closed && st ? st.counts[o.k] : undefined, pct: closed && st ? pct(st.counts[o.k], st.answered) : 0,
             mark: closed && res && res.correct === o.k ? '✓' : (closed && S.sel === o.k ? '✗' : '')
           }));
@@ -276,21 +279,19 @@
           var st = res ? res.stats : null;
           l2.appendChild(optRow(o, base(), {
             cls: cls.join(' '), hideText: hideText,
-            onClick: open ? function () {
-              var a = (S.sel || []).slice(), i = a.indexOf(o.k);
-              if (i >= 0) a.splice(i, 1); else a.push(o.k);
-              S.sel = a; sendAns(q); draw();
+            onClick: open && !picked ? function () {
+              S.sel = (S.sel || []).concat(o.k); sendAns(q); draw();
             } : null,
             count: closed && st ? st.counts[o.k] : undefined, pct: closed && st ? pct(st.counts[o.k], st.answered) : 0,
             mark: closed && res && res.correct.indexOf(o.k) >= 0 ? '✓' : (closed && picked ? '✗' : '')
           }));
         });
         card.appendChild(l2);
-        if (open) card.appendChild(el('div', 'q-hint', LTT('Можно выбрать несколько вариантов')));
+        if (open) card.appendChild(el('div', 'q-hint', LTT('Можно выбрать несколько вариантов. Отменить выбранный нельзя.')));
       } else {
         card.appendChild(matchBlock(q, base(), {
           hideText: hideText, sel: S.sel || {},
-          onPick: open ? function (k, v) { var a = Object.assign({}, S.sel || {}); if (a[k] === v) delete a[k]; else a[k] = v; S.sel = a; sendAns(q); draw(); } : null,
+          onPick: open ? function (k, v) { var a = Object.assign({}, S.sel || {}); a[k] = v; S.sel = a; sendAns(q); draw(); } : null,
           correct: closed && res ? res.correct : null,
           perItem: closed && res ? res.stats.perItem : null, answered: closed && res ? res.stats.answered : 0
         }));
@@ -301,7 +302,11 @@
       if (open) {
         var has = S.sel && (Array.isArray(S.sel) ? S.sel.length : (typeof S.sel === 'object' ? Object.keys(S.sel).length : true));
         status.className += has ? ' ok' : '';
-        status.textContent = has ? LTT('✓ Ответ принят. Пока вопрос открыт, его можно изменить.') : LTT('Выберите ответ');
+        status.textContent = !has ? LTT('Выберите ответ. Изменить его будет нельзя.')
+          : q.type === 'multi' ? LTT('✓ Ответ принят. Можно добавить ещё вариант.')
+          : q.type === 'match' && Object.keys(S.sel).length < q.items.length ? LTT('✓ Принято. Выберите ответ для остальных пунктов.')
+          : LTT('✓ Ответ принят. Ждём остальных.');
+        if (has) card.classList.add('q-locked');
       } else if (closed) {
         var sc = m.score;
         if (sc && sc.answered) {

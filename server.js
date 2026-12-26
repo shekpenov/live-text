@@ -755,10 +755,9 @@ wss.on('connection', (ws) => {
       if (msg.type === 'quiz_answer') {
         const z = room.quiz, q = quizQ(room);
         if (q && z.phase === 'open' && msg.qid === q.id && !(z.endsAt && Date.now() > z.endsAt)) {
-          const ans = Quiz.normAnswer(q, msg.ans);
-          const was = z.answers.get(ws.studentId);
-          // повтор того же ответа время не меняет, новый ответ считается по новому времени
-          if (ans) { if (!was || JSON.stringify(was.ans) !== JSON.stringify(ans)) z.answers.set(ws.studentId, { ans, at: Date.now() }); } else z.answers.delete(ws.studentId);
+          // ответ окончательный: выбранное не меняется и не снимается, можно только добавить вариант или пару; время — по последнему добавлению
+          const was = z.answers.get(ws.studentId), ans = Quiz.lockAnswer(q, was && was.ans, msg.ans);
+          if (ans && (!was || JSON.stringify(was.ans) !== JSON.stringify(ans))) z.answers.set(ws.studentId, { ans, at: Date.now() });
           for (const t of room.teachers) send(t, { type: 'quiz_progress', answered: z.answers.size, students: room.students.size, ids: [...z.answers.keys()] });
           send(ws, quizMsg(room, ws.studentId));
         }

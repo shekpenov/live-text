@@ -378,6 +378,7 @@
   <h1>Панель учителя</h1>
   <p>Создайте комнату, раздайте ученикам код и адрес сайта.</p>
   <button id="createBtn">Создать комнату</button>
+  <button id="backBtn" class="hidden"></button>
   <div id="startErr" class="starterr" role="alert"></div>
   </div>
   <ul class="stripes" aria-hidden="true"><li>Текст</li><li>Python</li><li>SQL</li><li>HTML</li><li>Тест</li></ul>
@@ -871,6 +872,7 @@
         takeRoom = false;
         room = { code: m.code, key: m.key };
         localStorage.setItem('lt_teacher', JSON.stringify(room));
+        try { sessionStorage.setItem('lt_in', room.code); } catch (e) { /* без хранилища */ }
         locked = m.locked;
         setHoliday(m.holiday);
         mode = m.mode || 'text';
@@ -956,10 +958,12 @@
         intentionalClose = true; ws.close(); intentionalClose = false;
         alert(LTT('Сервер переполнен: открыто слишком много комнат. Закройте старые вкладки учителя или попробуйте через несколько минут.'));
       } else if (m.type === 'error') {
-        // старая комната пропала (сервер перезапускался) — создаём новую
+        // старая комната пропала (сервер перезапускался): во время урока создаём новую, со стартового экрана — решает учитель
+        const gone = room && room.code;
         localStorage.removeItem('lt_teacher'); room = null;
-        intentionalClose = true; ws.close(); intentionalClose = false;
-        connect(true);
+        intentionalClose = true; ws.onclose = null; ws.close(); intentionalClose = false;
+        if ($('app').classList.contains('hidden')) { showStart(); $('startErr').textContent = LTT('Комната ') + gone + LTT(' уже закрыта. Создайте новую.'); }
+        else connect(true);
       }
     };
     ws.onclose = () => { if (!intentionalClose) setTimeout(() => connect(false), 1500); };
@@ -1550,7 +1554,13 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('modal').classList.contains('inline')) closeModal(); });
 
   // ---------- кнопки ----------
-  $('createBtn').onclick = () => { connect(true); };
+  $('createBtn').onclick = () => { $('startErr').textContent = ''; connect(true); };
+  $('backBtn').onclick = () => { $('startErr').textContent = ''; connect(false); };
+  function showStart() {
+    $('start').classList.remove('hidden');
+    $('backBtn').classList.toggle('hidden', !room);
+    if (room) $('backBtn').textContent = LTT('Вернуться в комнату ') + room.code;
+  }
   $('newBtn').onclick = () => {
     if (!confirm(LTT('Создать новую комнату? Текущая останется на сервере, но вы потеряете к ней доступ.'))) return;
     localStorage.removeItem('lt_teacher'); room = null;
@@ -1890,8 +1900,9 @@
     ro.observe($('hCode')); ro.observe($('mEd'));
   }
   applySide();
-  // Автовозврат в свою комнату после обновления страницы
-  if (room) connect(false);
+  // обновили страницу в этой же вкладке — сразу назад в комнату; открыли заново — стартовый экран с выбором
+  let wasIn = ''; try { wasIn = sessionStorage.getItem('lt_in') || ''; } catch (e) { /* без хранилища */ }
+  if (room && wasIn === room.code) { $('start').classList.add('hidden'); connect(false); } else showStart();
 })();
 </script>
 </body>
