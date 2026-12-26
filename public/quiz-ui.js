@@ -211,6 +211,11 @@
       if (m.mine !== undefined) S.sel = m.mine; // сервер подтвердил (или после перезахода)
       else if (m.phase === 'open' && S.sel && (typeof S.sel === 'string' || Object.keys(S.sel).length)) sendAns(q); // нажатие не дошло (пропадала связь) — отправляем ещё раз
     }
+    // больше выбирать нечего: один ответ выбран, все пары составлены или отмечены все варианты
+    function answered(q) {
+      if (q.type === 'single') return !!S.sel;
+      return Object.keys(S.sel || {}).length >= (q.type === 'match' ? q.items : q.options).length;
+    }
     function sendAns(q) {
       var a = S.sel;
       cfg.send({ type: 'quiz_answer', qid: q.id, ans: a });
@@ -251,6 +256,12 @@
       }
       setSel(q, m);
       var open = m.phase === 'open', closed = m.phase === 'closed', res = m.result;
+      // ответ дан полностью: вопрос прячем, чтобы его не видели соседи, и ждём остальных
+      if (open && answered(q)) {
+        var wt = el('div', 'q-ready q-hold'); wt.setAttribute('role', 'status');
+        wt.appendChild(el('div', 'q-hold-t', LTT('Ждём остальных'))); wt.appendChild(el('div', 'q-ready-s', LTT('Ваш ответ принят')));
+        wrap.appendChild(wt); tick(); return;
+      }
       var card = el('div', 'q-card');
       card.appendChild(el('div', 'q-type', typeLabel(q)));
       rich(card, q.text, base(), 'q-qt');
@@ -304,8 +315,7 @@
         status.className += has ? ' ok' : '';
         status.textContent = !has ? LTT('Выберите ответ. Изменить его будет нельзя.')
           : q.type === 'multi' ? LTT('✓ Ответ принят. Можно добавить ещё вариант.')
-          : q.type === 'match' && Object.keys(S.sel).length < q.items.length ? LTT('✓ Принято. Выберите ответ для остальных пунктов.')
-          : LTT('✓ Ответ принят. Ждём остальных.');
+          : LTT('✓ Принято. Выберите ответ для остальных пунктов.');
         if (has) card.classList.add('q-locked');
       } else if (closed) {
         var sc = m.score;

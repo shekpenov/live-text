@@ -334,6 +334,9 @@ table.q-lb tr.q-lb-me td.q-lb-name { font-weight:700; }
 .q-ready { text-align:center; padding:44px 20px 40px; border-radius:10px; background:var(--mode); color:var(--on-mode); }
 .q-ready-t { font:700 28px/1.2 var(--display); }
 .q-ready-s { font-size:17px; }
+.q-hold { display:grid; place-content:center; gap:18px; min-height:min(62vh, 560px); }
+.q-hold-t { font:700 clamp(46px, 9vw, 104px)/1.05 var(--display); letter-spacing:-.015em; text-wrap:balance; }
+.q-hold .q-ready-s { font-size:22px; }
 .q-ready .qg-count { color:inherit; }
 .qg-count { height:1.15em; font:700 190px/1.15 var(--display); color:var(--text); font-variant-numeric:tabular-nums; }
 .q-ready.big .qg-count { font-size:min(44vh, 320px); }
