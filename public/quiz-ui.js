@@ -8,10 +8,75 @@
   function plural(n, a, b, c) { var m = n % 100, d = n % 10; return (m > 10 && m < 15) ? c : d === 1 ? a : (d > 1 && d < 5) ? b : c; }
   function fmtTime(sec) { sec = Math.max(0, Math.ceil(sec)); var m = Math.floor(sec / 60), s = sec % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
   function typeLabel(q) {
-    if (q.type === 'single') return LTT('Один ответ · 1 балл');
-    if (q.type === 'match') return LTT('Соответствие · до ') + q.max + ' ' + plural(q.max, LTT('балла'), LTT('баллов'), LTT('баллов'));
-    return LTT('Несколько ответов · до 2 баллов');
+    return (q.type === 'single' ? LTT('Один ответ') : q.type === 'match' ? LTT('Соответствие') : LTT('Несколько ответов')) + ' · ' + LTT('до 1000 баллов');
   }
+
+  // ---------- звук: короткие тона рисует браузер, файлов нет ----------
+  var SND = 'lt_quiz_mute', ac = null, muted = false;
+  try { muted = localStorage.getItem(SND) === '1'; } catch (e) { /* без хранилища */ }
+  function audio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) { ac = null; } return ac; }
+  // браузер разрешает звук только после первого нажатия на странице
+  ['pointerdown', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { if (!muted) audio(); }, { passive: true }); });
+  function tone(freq, at, len, vol, type) {
+    if (muted || !audio() || ac.state !== 'running') return;
+    var t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type || 'triangle'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + len + 0.03);
+  }
+  var sound = {
+    count: function () { tone(520, 0, 0.18, 0.25); },
+    go: function () { tone(1040, 0, 0.45, 0.28); },
+    tick: function () { tone(880, 0, 0.07, 0.12, 'square'); },
+    good: function () { tone(660, 0, 0.16); tone(880, 0.13, 0.16); tone(1320, 0.26, 0.35); },
+    bad: function () { tone(300, 0, 0.2); tone(220, 0.18, 0.35); },
+    warn: function () { tone(440, 0, 0.16, 0.25, 'square'); tone(440, 0.24, 0.16, 0.25, 'square'); },
+    podium: function () { tone(392, 0, 0.3); tone(523, 0.9, 0.3); tone(659, 1.8, 0.25); tone(784, 2.05, 0.25); tone(1047, 2.3, 0.9, 0.28); }
+  };
+  function muteBtn(cls) {
+    var b = el('button', cls); b.type = 'button';
+    function paint() { b.innerHTML = window.LT.ic(muted ? 'mute' : 'sound'); b.title = muted ? LTT('Включить звук') : LTT('Выключить звук'); b.setAttribute('aria-label', b.title); }
+    b.onclick = function () { muted = !muted; try { localStorage.setItem(SND, muted ? '1' : '0'); } catch (e) { /* без хранилища */ } paint(); if (!muted) sound.count(); };
+    paint(); return b;
+  }
+
+  // ---------- отсчёт 3-2-1: S.off — разница часов с сервером ----------
+  function counter(S) {
+    var box = el('div', 'qg-count'), last = 0;
+    box.setAttribute('role', 'timer');
+    box.step = function () {
+      var n = Math.max(1, Math.min(3, Math.ceil((S.msg.startsAt - (Date.now() + S.off)) / 1000)));
+      if (n === last) return;
+      last = n; box.textContent = ''; box.appendChild(el('span', '', String(n)));
+      if (S.beep !== S.msg.run + ':' + n) { S.beep = S.msg.run + ':' + n; sound.count(); }
+    };
+    box.step(); return box;
+  }
+  // последние три секунды вопроса — тиканье
+  function lastSeconds(S, left) {
+    var n = Math.ceil(left), k = S.msg.run + ':t' + n;
+    if (n >= 1 && n <= 3 && S.tick !== k) { S.tick = k; sound.tick(); }
+  }
+
+  // ---------- подиум ----------
+  function podium(board, meId, anim) {
+    var top = (board || []).filter(function (r) { return r.points > 0; }).slice(0, 3);
+    var sec = el('section', 'qpod' + (anim ? ' anim' : ''));
+    sec.appendChild(el('h2', 'qp-h', LTT('Тест завершён')));
+    if (!top.length) { sec.appendChild(el('div', 'qp-none', LTT('Баллов ни у кого нет'))); return sec; }
+    var row = el('div', 'qp-row');
+    [1, 0, 2].forEach(function (i) {
+      var r = top[i]; if (!r) return;
+      var c = el('div', 'qp-col p' + (i + 1) + (meId && r.id === meId ? ' me' : ''));
+      var n = el('div', 'qp-name', r.name); n.title = r.name; c.appendChild(n);
+      c.appendChild(el('div', 'qp-pts', String(r.points)));
+      c.appendChild(el('div', 'qp-step', String(i + 1)));
+      row.appendChild(c);
+    });
+    sec.appendChild(row);
+    return sec;
+  }
+  function secs(ms) { return (ms / 1000).toFixed(1) + LTT(' с'); }
   function rich(parent, text, base, cls) { var d = el('div', 'q-rich' + (cls ? ' ' + cls : '')); Q.render(d, text, { mediaBase: base }); parent.appendChild(d); return d; }
 
   // лидерборд: отдельная карточка с шапкой и таблицей.
@@ -89,14 +154,65 @@
 
   // ======================================================== ученик
   function student(cfg) {
-    var root = cfg.root, S = { msg: null, qid: null, sel: null, off: 0 };
-    var timerEl = null;
+    var root = cfg.root, S = { msg: null, qid: null, sel: null, off: 0, away: false, noFs: false, wasFs: false };
+    var timerEl = null, countEl = null;
+
+    // ---- защита от списывания: полный экран, вкладка и окно; копирование текста теста закрыто
+    var DE = document.documentElement, reqFs = DE.requestFullscreen || DE.webkitRequestFullscreen;
+    var gate = el('div', 'qg hidden'), gateCount = null;
+    gate.setAttribute('role', 'alertdialog'); gate.setAttribute('aria-label', LTT('Тест'));
+    document.body.appendChild(gate);
+    function fsOn() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+    function running() { var m = S.msg; return !!(m && cfg.active() && (m.phase === 'ready' || m.phase === 'open')); }
+    function guarded() { return running() && S.msg.proctor; }
+    // браузер разрешает полный экран только после нажатия; где его нет совсем (iPhone) — следим лишь за вкладкой
+    function goFs(byClick) {
+      if (fsOn() || !reqFs) return Promise.resolve();
+      var p;
+      try { p = Promise.resolve(reqFs.call(DE)).catch(function () { /* запрещено */ }); } catch (e) { p = Promise.resolve(); }
+      // браузер может отказать или промолчать: тогда не держим ученика за закрытой дверью
+      return Promise.race([p, new Promise(function (ok) { setTimeout(ok, 1500); })]).then(function () { if (byClick && !fsOn()) S.noFs = true; });
+    }
+    function exitFs() { if (fsOn()) try { Promise.resolve((document.exitFullscreen || document.webkitExitFullscreen).call(document)).catch(function () {}); } catch (e) { /* уже вышли */ } }
+    function needGate() { return guarded() && (S.away || (reqFs && !S.noFs && !fsOn())); }
+    function drawGate() {
+      var on = needGate(); gate.classList.toggle('hidden', !on); gateCount = null;
+      if (!on) return;
+      var m = S.msg, w = m.me ? m.me.warns || 0 : 0, box = el('div', 'qg-box');
+      gate.textContent = ''; gate.appendChild(box);
+      if (m.phase === 'ready') { gateCount = counter(S); box.appendChild(gateCount); }
+      var h = S.away && w ? (w > Q.MAX_WARN ? LTT('Половина баллов снята') : LTT('Предупреждение ') + w + LTT(' из ') + Q.MAX_WARN) : LTT('Тест идёт в полном экране');
+      box.appendChild(el('h2', S.away && w ? 'bad' : '', h));
+      box.appendChild(el('p', '', S.away && w > Q.MAX_WARN ? LTT('Вы вышли из теста больше трёх раз. Вернитесь и отвечайте дальше.')
+        : S.away && w ? LTT('Вы вышли из теста. После трёх предупреждений следующий выход снимет половину баллов.')
+        : LTT('Не выходите из него, не переключайте вкладки и не сворачивайте окно. После трёх предупреждений снимается половина баллов.')));
+      var b = el('button', 'qg-go', S.away ? LTT('Вернуться в тест') : LTT('Начать отвечать')); b.type = 'button';
+      b.onclick = function () { goFs(true).then(function () { S.away = false; drawGate(); }); };
+      box.appendChild(b);
+    }
+    function leave() {
+      if (!guarded() || needGateNow()) return;
+      S.away = true; cfg.send({ type: 'quiz_away' }); sound.warn(); drawGate();
+    }
+    function needGateNow() { return !gate.classList.contains('hidden'); } // вопрос уже закрыт окном — второй раз не считаем
+    // проверяем и по событию, и по часам: событие приходит только вместе с кадром, а он бывает задержан
+    function checkFs() {
+      var on = fsOn(); if (on === S.wasFs) return;
+      S.wasFs = on;
+      if (on) S.noFs = false; else leave();
+      drawGate();
+    }
+    ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (n) { document.addEventListener(n, checkFs); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) leave(); });
+    window.addEventListener('blur', function () { setTimeout(function () { if (!document.hasFocus()) leave(); }, 900); });
+    ['copy', 'cut', 'contextmenu', 'dragstart', 'selectstart'].forEach(function (n) { root.addEventListener(n, function (e) { e.preventDefault(); }); });
+    document.addEventListener('copy', function (e) { if (cfg.active()) e.preventDefault(); });
 
     function base() { return cfg.mediaBase(); }
 
     function setSel(q, m) {
-      if (S.qid !== q.id + ':' + m.idx) {
-        S.qid = q.id + ':' + m.idx;
+      if (S.qid !== q.id + ':' + m.run) {
+        S.qid = q.id + ':' + m.run;
         S.sel = q.type === 'multi' ? [] : q.type === 'match' ? {} : null;
       }
       if (m.mine !== undefined) S.sel = m.mine; // сервер подтвердил (или после перезахода)
@@ -107,7 +223,7 @@
     }
 
     function draw() {
-      var m = S.msg; root.textContent = ''; timerEl = null;
+      var m = S.msg; root.textContent = ''; timerEl = null; countEl = null;
       var wrap = el('div', 'q-wrap');
       root.appendChild(wrap);
       var head = el('div', 'q-head');
@@ -115,12 +231,26 @@
       if (!m) { wrap.appendChild(head); wrap.appendChild(el('div', 'q-wait', LTT('Подключаемся…'))); return; }
       if (m.idx >= 0) head.appendChild(el('span', 'q-prog', LTT('Вопрос ') + (m.idx + 1) + LTT(' из ') + m.total));
       timerEl = el('span', 'q-timer'); head.appendChild(timerEl);
-      if (m.me) { var me = el('span', 'q-me'); me.textContent = m.me.points + ' ' + plural(m.me.points, LTT('балл'), LTT('балла'), LTT('баллов')) + LTT(' · место ') + m.me.rank; head.appendChild(me); }
+      if (m.me) { var me = el('span', 'q-me'); me.textContent = m.me.points + ' ' + plural(m.me.points, LTT('балл'), LTT('балла'), LTT('баллов')) + LTT(' · место ') + m.me.rank; if (m.me.half) { me.className += ' half'; me.title = LTT('Половина баллов снята за выходы из теста'); } head.appendChild(me); }
+      head.appendChild(muteBtn('q-snd'));
       wrap.appendChild(head);
 
+      if (m.phase === 'finished') { drawFinal(wrap, m); return; }
+      if (m.phase === 'ready') {
+        var rd = el('div', 'q-ready'); countEl = counter(S);
+        rd.appendChild(el('div', 'q-ready-t', LTT('Приготовьтесь'))); rd.appendChild(countEl);
+        rd.appendChild(el('div', 'q-ready-s', LTT('Чем быстрее верный ответ, тем больше баллов: от 1000 до 500')));
+        wrap.appendChild(rd); return;
+      }
       var q = m.q;
       if (!q || m.phase === 'idle') {
         wrap.appendChild(el('div', 'q-wait', m.total ? LTT('Ждите — учитель скоро запустит вопрос') : LTT('Тест пока не загружен')));
+        if (m.total && m.proctor) {
+          var ru = el('div', 'q-rules');
+          ru.appendChild(el('p', '', LTT('Тест идёт в полном экране. Не выходите из него, не переключайте вкладки и не сворачивайте окно: после трёх предупреждений снимается половина баллов.')));
+          if (reqFs && !fsOn()) { var fb = el('button', 'qg-go', LTT('Открыть на весь экран')); fb.type = 'button'; fb.onclick = function () { goFs(true).then(draw); }; ru.appendChild(fb); }
+          wrap.appendChild(ru);
+        }
         if (m.board && m.board.length) wrap.appendChild(lbCard(m.board, cfg.myId(), 10));
         tick(); return;
       }
@@ -185,7 +315,7 @@
         if (sc && sc.answered) {
           status.className += sc.full ? ' ok' : (sc.points ? ' part' : ' bad');
           status.textContent = (sc.full ? LTT('✓ Верно! ') : sc.points ? LTT('Частично верно. ') : LTT('✗ Неверно. ')) + LTT('Баллы за вопрос: ') + sc.points + LTT(' из ') + sc.max;
-        } else { status.className += ' bad'; status.textContent = LTT('Вы не ответили. Баллы за вопрос: 0 из ') + q.max; }
+        } else { status.className += ' bad'; status.textContent = LTT('Вы не ответили. Баллы за вопрос: 0 из ') + Q.MAX_POINTS; }
         if (res) {
           var line = el('div', 'q-sum', LTT('Верно ответили: ') + pct(res.stats.full, res.stats.answered) + '% (' + res.stats.full + LTT(' из ') + res.stats.answered + LTT(' ответивших)'));
           card.appendChild(status); card.appendChild(line); status = null;
@@ -197,25 +327,67 @@
       tick();
     }
 
+    // ---- итог ученика: подиум, свой результат и разбор заданных вопросов
+    function drawFinal(wrap, m) {
+      var first = S.final !== m.run; S.final = m.run;
+      wrap.appendChild(podium(m.board, cfg.myId(), first));
+      if (first) { sound.podium(); if (m.me && m.me.rank <= 3 && m.me.points && cfg.onFull) setTimeout(cfg.onFull, 2300); }
+      var list = m.review || [], ok = list.filter(function (x) { return x.full; }).length;
+      wrap.appendChild(el('h2', 'qv-h', LTT('Ваши ответы')));
+      var sum = el('p', 'qv-sum', LTT('Верно: ') + ok + LTT(' из ') + list.length + (m.me ? '. ' + LTT('Баллы: ') + m.me.points + '. ' + LTT('Место: ') + m.me.rank : ''));
+      wrap.appendChild(sum);
+      if (m.me && m.me.half) wrap.appendChild(el('p', 'qv-sum bad', LTT('Половина баллов снята за выходы из теста')));
+      list.forEach(function (x, i) {
+        var q = x.q, c = el('section', 'q-card qv-card'), noAns = x.mine === null;
+        var st = el('div', 'qv-st ' + (x.full ? 'ok' : x.points ? 'part' : 'bad'), (i + 1) + '. ' + (noAns ? LTT('Нет ответа') : x.full ? LTT('Верно') : x.points ? LTT('Частично верно') : LTT('Неверно')) + ' · ' + x.points + ' ' + plural(x.points, LTT('балл'), LTT('балла'), LTT('баллов')));
+        c.appendChild(st);
+        rich(c, q.text, base(), 'q-qt');
+        if (q.type === 'match') c.appendChild(matchBlock(q, base(), { sel: x.mine || {}, correct: x.correct }));
+        else {
+          var l = el('div', 'q-opts');
+          q.options.forEach(function (o) {
+            var right = [].concat(x.correct).indexOf(o.k) >= 0, mine = !noAns && [].concat(x.mine).indexOf(o.k) >= 0;
+            l.appendChild(optRow(o, base(), { cls: (mine ? 'sel ' : '') + (right ? 'right' : mine ? 'wrong' : ''), mark: right ? '✓' : mine ? '✗' : '' }));
+          });
+          c.appendChild(l);
+        }
+        if (x.explain) { var ex = el('div', 'q-expl'); ex.appendChild(el('b', '', LTT('Пояснение'))); rich(ex, x.explain, base()); c.appendChild(ex); }
+        wrap.appendChild(c);
+      });
+    }
+
     function tick() {
       var m = S.msg;
+      checkFs();
+      if (countEl) countEl.step();
+      if (gateCount) gateCount.step();
       if (!timerEl) return;
       if (m && m.phase === 'open' && m.endsAt) {
         var left = (m.endsAt - (Date.now() + S.off)) / 1000;
         timerEl.innerHTML = window.LT.ic('clock') + fmtTime(left);
-        timerEl.className = 'q-timer' + (left <= 10 ? ' low' : '');
+        timerEl.className = 'q-timer' + (left <= 10 ? ' low' : ''); lastSeconds(S, left);
       } else timerEl.textContent = '';
     }
-    setInterval(tick, 250);
+    setInterval(tick, 100);
 
     return {
       update: function (m) {
-        S.off = m.now - Date.now(); S.msg = m; draw();
+        var was = S.msg ? S.msg.phase : null, key = m.run + ':' + m.idx;
+        S.off = m.now - Date.now(); S.msg = m;
+        if (m.phase === 'ready' && was !== 'ready') { S.away = document.hidden || !document.hasFocus() && !!was && fsOn(); if (m.proctor && cfg.active()) goFs(false); }
+        if (m.phase === 'open' && was === 'ready') sound.go();
+        if (m.phase !== 'ready' && m.phase !== 'open') S.away = false;
+        if (m.phase === 'finished') exitFs();
+        draw(); drawGate();
         // верный ответ празднуем один раз и только если вопрос закрыли при ученике, а не до его входа
-        var key = m.q ? m.q.id + ':' + m.idx : null;
         if (m.phase === 'open') S.seen = key;
-        else if (m.phase === 'closed' && S.seen && S.seen === key) { S.seen = null; if (m.score && m.score.full && cfg.onFull) cfg.onFull(); }
+        else if (m.phase === 'closed' && S.seen === key) {
+          S.seen = null;
+          if (m.score && m.score.full) { sound.good(); if (cfg.onFull) cfg.onFull(); } else sound.bad();
+        }
       },
+      // режим страницы сменился: окно защиты и полный экран нужны только в тесте
+      sync: function () { if (!cfg.active()) { S.away = false; if (S.msg && S.msg.total) exitFs(); } else if (running() || (S.msg && S.msg.total && S.msg.proctor && S.msg.phase !== 'finished')) goFs(false); draw(); drawGate(); },
       redraw: draw
     };
   }
@@ -223,10 +395,10 @@
   // ======================================================== учитель
   function teacher(cfg) {
     var root = cfg.root;
-    var T = { qs: [], errors: [], text: '', msg: null, sel: 0, key: false, off: 0, limit: 0 };
+    var T = { qs: [], errors: [], text: '', msg: null, sel: 0, key: false, off: 0, limit: 0, report: false };
     var bar = el('div', 'qt-bar'), nav = el('div', 'qt-nav'), stage = el('div', 'qt-stage');
     root.appendChild(bar); root.appendChild(nav); root.appendChild(stage);
-    var progress = null, timerEl = null;
+    var progress = null, timerEl = null, countEl = null, repEl = null, barSig = '';
     function base() { return cfg.mediaBase(); }
 
     // ---- загрузка теста
@@ -366,22 +538,38 @@
     // ---- панель управления
     function button(label, cls, fn, title) { var b = el('button', 'tb ' + (cls || '')); b.textContent = label; b.type = 'button'; if (title) b.title = title; b.onclick = fn; return b; }
     function drawBar() {
-      bar.textContent = '';
       var m = T.msg, n = T.qs.length, phase = m ? m.phase : 'idle', cur = m ? m.idx : -1;
+      var given = m && m.qstats ? Object.keys(m.qstats).length : 0;
+      // панель перерисовываем, только когда в ней что-то изменилось: иначе теряется набранное время
+      var sig = [n, phase, cur, T.sel, T.limit, T.report, T.key, m && m.proctor, given > 0].join();
+      if (sig === barSig) return;
+      barSig = sig; bar.textContent = '';
       bar.appendChild(button(LTT('Загрузить тест'), '', openDlg));
       if (!n) return;
+      if (phase === 'finished') {
+        bar.appendChild(button(LTT('Начать тест заново'), '', function () { if (confirm(LTT('Обнулить баллы и результаты всех вопросов?'))) { T.sel = 0; cfg.send({ type: 'quiz_reset' }); } }));
+        bar.appendChild(el('span', 'spacer')); bar.appendChild(muteBtn('tb')); return;
+      }
       var g = el('div', 'qt-grp');
       g.appendChild(button('◀', 'sm', function () { T.sel = Math.max(0, T.sel - 1); draw(); }, LTT('Предыдущий')));
       g.appendChild(el('span', 'qt-cnt', (T.sel + 1) + ' / ' + n));
       g.appendChild(button('▶', 'sm', function () { T.sel = Math.min(n - 1, T.sel + 1); draw(); }, LTT('Следующий')));
       bar.appendChild(g);
       var lim = el('div', 'qt-lim'); lim.appendChild(document.createTextNode(LTT('Время: ')));
-      [[30, LTT('30 сек')], [60, LTT('1 мин')], [90, LTT('1,5 мин')], [120, LTT('2 мин')], [0, LTT('Без лимита')]].forEach(function (p) {
-        var b = button(p[1], 'sm' + (T.limit === p[0] ? ' active' : ''), function () { T.limit = p[0]; cfg.send({ type: 'quiz_limit', sec: p[0] }); drawBar(); }, p[0] ? LTT('Время на вопрос') : LTT('Без ограничения времени'));
+      [[15, LTT('15 сек')], [30, LTT('30 сек')], [60, LTT('1 мин')], [90, LTT('1,5 мин')], [120, LTT('2 мин')], [0, LTT('Без лимита')]].forEach(function (p) {
+        var b = button(p[1], 'sm' + (T.limit === p[0] ? ' active' : ''), function () { T.limit = p[0]; cfg.send({ type: 'quiz_limit', sec: p[0] }); drawBar(); }, p[0] ? LTT('Время на вопрос') : LTT('Без ограничения времени. Баллы снижаются от 1000 до 500 за первую минуту'));
         lim.appendChild(b);
       });
+      var own = el('input', 'qt-own'), isOwn = [0, 15, 30, 60, 90, 120].indexOf(T.limit) < 0;
+      own.type = 'number'; own.min = 5; own.max = 3600; own.placeholder = LTT('своё, сек'); own.title = LTT('Своё время в секундах, от 5 до 3600'); own.setAttribute('aria-label', own.title);
+      if (isOwn) { own.value = T.limit; own.className += ' active'; }
+      own.onchange = function () { var v = Math.round(Number(own.value)); if (!v) return; T.limit = Math.max(5, Math.min(3600, v)); cfg.send({ type: 'quiz_limit', sec: T.limit }); barSig = ''; setTimeout(drawBar, 150); };
+      own.onkeydown = function (e) { if (e.key === 'Enter') own.blur(); };
+      lim.appendChild(own);
       bar.appendChild(lim);
-      if (phase === 'open') {
+      if (phase === 'ready') {
+        bar.appendChild(button(LTT('Отменить запуск'), '', function () { cfg.send({ type: 'quiz_close' }); }));
+      } else if (phase === 'open') {
         bar.appendChild(button(LTT('■ Закрыть и показать результат'), 'danger', function () { cfg.send({ type: 'quiz_close' }); }));
       } else {
         var lab = phase === 'closed' && T.sel === cur ? LTT('↻ Запустить заново') : LTT('▶ Запустить вопрос ') + (T.sel + 1);
@@ -389,10 +577,12 @@
         if (phase === 'closed' && cur >= 0 && cur < n - 1 && T.sel === cur) bar.appendChild(button(LTT('Следующий ▶'), '', function () { T.sel = cur + 1; cfg.send({ type: 'quiz_open', idx: T.sel, limitSec: T.limit }); }, LTT('Сразу запустить следующий вопрос')));
       }
       bar.appendChild(el('span', 'spacer'));
-      var lb = button(m && m.lb ? LTT('🏆 Скрыть лидерборд') : LTT('🏆 Лидерборд'), m && m.lb ? 'active' : '', function () { cfg.send({ type: 'quiz_lb', show: !(m && m.lb) }); }, LTT('Показать таблицу баллов всем'));
-      bar.appendChild(lb);
+      bar.appendChild(button(T.report ? LTT('Скрыть отчёт') : LTT('Отчёт'), T.report ? 'active' : '', function () { T.report = !T.report; draw(); }, LTT('Баллы учеников и статистика по каждому вопросу')));
+      if (given || phase === 'open') bar.appendChild(button(LTT('Завершить тест'), 'danger', function () { if (confirm(LTT('Завершить тест? Ученики увидят подиум и разбор своих ответов. Запускать вопросы дальше будет нельзя.'))) { T.report = false; cfg.send({ type: 'quiz_finish' }); } }));
       function chk(label, val, fn, title) { var l = el('label', 'qt-chk'); var c = el('input'); c.type = 'checkbox'; c.checked = val; c.onchange = function () { fn(c.checked); }; l.appendChild(c); l.appendChild(document.createTextNode(' ' + label)); if (title) l.title = title; return l; }
       bar.appendChild(chk(LTT('Показать ключ мне'), T.key, function (v) { T.key = v; draw(); }, LTT('Отметить правильные ответы в предпросмотре (не включайте при показе экрана)')));
+      bar.appendChild(chk(LTT('Следить за вкладками'), !m || m.proctor, function (v) { cfg.send({ type: 'quiz_proctor', on: v }); }, LTT('Полный экран у учеников, предупреждения за выход из теста, больше трёх — минус половина баллов')));
+      bar.appendChild(muteBtn('tb sm'));
       bar.appendChild(button(LTT('Сбросить баллы'), 'dsoft', function () { if (confirm(LTT('Обнулить баллы и результаты всех вопросов?'))) cfg.send({ type: 'quiz_reset' }); }));
     }
 
@@ -402,15 +592,71 @@
       var m = T.msg;
       T.qs.forEach(function (q, i) {
         var b = el('button', 'qt-n'); b.type = 'button'; b.textContent = String(i + 1);
-        var closed = m && m.board && m.closedIds && m.closedIds[q.id];
         if (i === T.sel) b.className += ' sel';
         if (m && i === m.idx) b.className += m.phase === 'open' ? ' live' : ' done';
-        else if (m && m.done && m.done[q.id] !== undefined) b.className += ' done';
-        b.title = q.text.replace(/!\[[^\]]*\]\([^)]*\)/g, LTT('[картинка]')).replace(/\s+/g, ' ').slice(0, 80);
+        else if (m && m.qstats && m.qstats[q.id]) b.className += ' done';
+        b.title = plain(q);
         b.onclick = function () { T.sel = i; draw(); };
         nav.appendChild(b);
       });
     }
+
+    // ---- отчёт: кто не ответил, баллы учеников, статистика вопросов
+    function studentsTable(m) {
+      var box = el('section', 'qr-box'), live = m.phase === 'open' || m.phase === 'closed', ids = m.ids || [];
+      if (live) {
+        var none = m.board.filter(function (r) { return m.phase === 'closed' && m.cur ? m.cur[r.id] && !m.cur[r.id].answered : ids.indexOf(r.id) < 0; });
+        var nb = el('div', 'qr-none' + (none.length ? '' : ' ok'));
+        nb.appendChild(el('b', '', none.length ? (m.phase === 'open' ? LTT('Ещё не ответили: ') : LTT('Не ответили: ')) + none.length : LTT('Ответили все')));
+        none.forEach(function (r) { nb.appendChild(el('span', '', r.name)); });
+        if (m.board.length) box.appendChild(nb);
+      }
+      if (!m.board.length) { box.appendChild(el('div', 'q-lb-empty', LTT('Пока нет участников'))); return box; }
+      var sc = el('div', 'qr-scroll'), t = el('table', 'qr'), hr = el('tr'), th = el('thead'), tb = el('tbody');
+      var cols = ['#', LTT('Ученик')].concat(live ? [LTT('Этот вопрос'), LTT('Время')] : [], [LTT('Верно'), LTT('Всего баллов'), LTT('Выходы'), '']);
+      cols.forEach(function (h, i) { var x = el('th', i > 1 ? 'num' : '', h); x.scope = 'col'; hr.appendChild(x); });
+      th.appendChild(hr); t.appendChild(th); t.appendChild(tb); sc.appendChild(t); box.appendChild(sc);
+      m.board.forEach(function (r) {
+        var tr = el('tr'), c = m.cur && m.cur[r.id];
+        tr.appendChild(el('td', '', String(r.rank)));
+        var nm = el('td', 'qr-name' + (r.online ? '' : ' off'), r.name); nm.title = r.name + (r.online ? '' : ' — ' + LTT('не в сети')); tr.appendChild(nm);
+        if (live) {
+          var has = m.phase === 'open' ? ids.indexOf(r.id) >= 0 : !!(c && c.answered);
+          tr.appendChild(el('td', 'num ' + (m.phase === 'open' ? (has ? 'ok' : 'mut') : !has ? 'mut' : c.full ? 'ok' : c.points ? 'part' : 'bad'), m.phase === 'open' ? (has ? LTT('ответил') : LTT('думает')) : has ? '+' + c.points : LTT('нет ответа')));
+          tr.appendChild(el('td', 'num mut', c && c.answered ? secs(c.ms) : ''));
+        }
+        tr.appendChild(el('td', 'num', r.correct + '/' + r.answered));
+        var p = el('td', 'num pts' + (r.half ? ' bad' : ''), String(r.points)); if (r.half) p.title = LTT('Половина баллов снята за выходы из теста'); tr.appendChild(p);
+        var w = el('td', 'num');
+        if (r.warns) { var wb = el('button', 'qr-w' + (r.half ? ' bad' : ''), String(r.warns)); wb.type = 'button'; wb.title = LTT('Простить выходы и вернуть баллы'); wb.onclick = function () { if (confirm(LTT('Обнулить выходы из теста у «') + r.name + '»?')) cfg.send({ type: 'quiz_forgive', id: r.id }); }; w.appendChild(wb); } else w.textContent = '0';
+        tr.appendChild(w);
+        var k = el('td', 'num'), kb = el('button', 'qr-x'); kb.type = 'button'; kb.innerHTML = window.LT.ic('x'); kb.title = LTT('Удалить ученика'); kb.setAttribute('aria-label', kb.title + ': ' + r.name);
+        kb.onclick = function () { if (confirm(LTT('Удалить «') + r.name + LTT('» из комнаты?'))) cfg.send({ type: 'kick', id: r.id }); };
+        k.appendChild(kb); tr.appendChild(k); tb.appendChild(tr);
+      });
+      return box;
+    }
+    function questionsTable(m) {
+      var box = el('section', 'qr-box'), qs = m.qstats || {};
+      box.appendChild(el('h3', 'qr-h', LTT('Вопросы')));
+      var given = T.qs.filter(function (q) { return qs[q.id]; });
+      if (!given.length) { box.appendChild(el('div', 'q-lb-empty', LTT('Вопросы ещё не запускались'))); return box; }
+      var sc = el('div', 'qr-scroll'), t = el('table', 'qr'), hr = el('tr'), th = el('thead'), tb = el('tbody');
+      ['№', LTT('Вопрос'), LTT('Верно'), LTT('Ответили'), LTT('Среднее время'), LTT('Средний балл')].forEach(function (h, i) { var x = el('th', i > 1 ? 'num' : '', h); x.scope = 'col'; hr.appendChild(x); });
+      th.appendChild(hr); t.appendChild(th); t.appendChild(tb); sc.appendChild(t); box.appendChild(sc);
+      given.forEach(function (q) {
+        var x = qs[q.id], tr = el('tr'), v = pct(x.full, x.answered);
+        tr.appendChild(el('td', '', String(T.qs.indexOf(q) + 1)));
+        var nm = el('td', 'qr-name', plain(q)); nm.title = plain(q); tr.appendChild(nm);
+        var c = el('td', 'num ' + (v >= 70 ? 'ok' : v >= 40 ? 'part' : 'bad'), v + '%'); c.title = x.full + LTT(' из ') + x.answered; tr.appendChild(c);
+        tr.appendChild(el('td', 'num', x.answered + '/' + x.total));
+        tr.appendChild(el('td', 'num mut', x.answered ? secs(x.ms / x.answered) : ''));
+        tr.appendChild(el('td', 'num', String(x.total ? Math.round(x.points / x.total) : 0)));
+        tb.appendChild(tr);
+      });
+      return box;
+    }
+    function plain(q) { return q.text.replace(/!\[[^\]]*\]\([^)]*\)/g, LTT('[картинка]')).replace(/\s+/g, ' ').slice(0, 120); }
 
     // ---- сцена
     function questionBlock(q, opts) {
@@ -437,7 +683,7 @@
 
     function draw() {
       drawBar(); drawNav();
-      var m = T.msg; stage.textContent = ''; progress = null; timerEl = null;
+      var m = T.msg; stage.textContent = ''; progress = null; timerEl = null; countEl = null; repEl = null;
       if (!T.qs.length) {
         var e = el('div', 'qt-empty');
         e.appendChild(el('div', 'qt-et', LTT('Тест ещё не загружен')));
@@ -446,9 +692,16 @@
         if (T.errors.length) T.errors.forEach(function (x) { e.appendChild(el('div', 'qd-err', LTT('Вопрос ') + x.n + ': ' + LTT.msg(x.msg))); });
         stage.appendChild(e); return;
       }
-      if (m && m.lb) {
-        stage.appendChild(lbCard(m.board, null, 15, true)); return;
+      if (m && m.phase === 'finished') {
+        var first = T.final !== m.run; T.final = m.run;
+        stage.appendChild(podium(m.board, null, first)); if (first) sound.podium();
+        stage.appendChild(studentsTable(m)); stage.appendChild(questionsTable(m)); return;
       }
+      if (m && m.phase === 'ready') {
+        var rd = el('div', 'q-ready big'); countEl = counter(T);
+        rd.appendChild(el('div', 'q-ready-t', LTT('Вопрос ') + (m.idx + 1))); rd.appendChild(countEl); stage.appendChild(rd); return;
+      }
+      if (m && T.report) { repEl = studentsTable(m); stage.appendChild(repEl); stage.appendChild(questionsTable(m)); return; }
       var q = T.qs[T.sel], live = m && m.idx === T.sel ? m : null;
       var phase = live ? live.phase : 'idle';
       var info = el('div', 'qt-info');
@@ -458,39 +711,44 @@
       } else if (phase === 'closed' && live.result) {
         var r = live.result, st = r.stats;
         info.appendChild(el('span', 'qt-pill ok', LTT('Верно ответили: ') + pct(st.full, st.answered) + '% (' + st.full + LTT(' из ') + st.answered + ')'));
-        info.appendChild(el('span', 'qt-pill', LTT('Ответили: ') + st.answered + LTT(' из ') + live.students));
-        if (st.answered) info.appendChild(el('span', 'qt-pill', LTT('Средний балл: ') + (st.points / st.answered).toFixed(2) + LTT(' из ') + q.max));
+        info.appendChild(el('span', 'qt-pill', LTT('Ответили: ') + st.answered + LTT(' из ') + live.result.students));
+        if (st.answered) info.appendChild(el('span', 'qt-pill', LTT('Средний балл: ') + (live.result.students ? Math.round(st.points / live.result.students) : 0) + LTT(' из ') + Q.MAX_POINTS));
+      } else if (m && m.qstats && m.qstats[q.id]) {
+        var old = m.qstats[q.id];
+        info.appendChild(el('span', 'qt-pill ok', LTT('Верно ответили: ') + pct(old.full, old.answered) + '% (' + old.full + LTT(' из ') + old.answered + ')'));
+        info.appendChild(el('span', 'qt-pill', LTT('Ответили: ') + old.answered + LTT(' из ') + old.total));
       } else info.appendChild(el('span', 'qt-pill', m && m.idx >= 0 && m.idx !== T.sel ? LTT('Запущен другой вопрос — ') + (m.idx + 1) : LTT('Вопрос не запущен')));
       stage.appendChild(info);
       stage.appendChild(questionBlock(q, { res: phase === 'closed' && live ? live.result : null, key: T.key && phase !== 'closed' }));
       if (phase === 'closed' && live.result && live.result.explain) {
         var ex = el('div', 'q-expl'); ex.appendChild(el('b', '', LTT('Пояснение'))); rich(ex, live.result.explain, base()); stage.appendChild(ex);
       } else if (phase === 'idle' && q.explain && T.key) { var e2 = el('div', 'q-expl'); e2.appendChild(el('b', '', LTT('Пояснение (скрыто от учеников)'))); rich(e2, q.explain, base()); stage.appendChild(e2); }
+      if (live && (phase === 'open' || phase === 'closed')) { repEl = studentsTable(m); stage.appendChild(repEl); }
       tick();
     }
 
     function tick() {
       var m = T.msg;
+      if (countEl) countEl.step();
       if (progress && m) progress.textContent = LTT('Ответили: ') + m.answered + LTT(' из ') + m.students;
       if (timerEl) {
-        if (m && m.phase === 'open' && m.endsAt) { var left = (m.endsAt - (Date.now() + T.off)) / 1000; timerEl.textContent = '⏱ ' + fmtTime(left); timerEl.className = 'q-timer' + (left <= 10 ? ' low' : ''); }
+        if (m && m.phase === 'open' && m.endsAt) { var left = (m.endsAt - (Date.now() + T.off)) / 1000; timerEl.textContent = '⏱ ' + fmtTime(left); timerEl.className = 'q-timer' + (left <= 10 ? ' low' : ''); lastSeconds(T, left); }
         else timerEl.textContent = '';
       }
     }
-    setInterval(tick, 250);
+    setInterval(tick, 100);
 
     return {
       setQuestions: function (m) { T.qs = m.questions || []; T.errors = m.errors || []; T.text = m.text || ''; if (T.sel >= T.qs.length) T.sel = 0; draw(); },
       update: function (m) {
+        if (m.phase === 'open' && T.msg && T.msg.phase === 'ready') sound.go();
         T.off = m.now - Date.now(); T.msg = m;
         if (m.limitSec !== undefined && !T.limitInit) { T.limit = m.limitSec; T.limitInit = true; }
-        // отмечаем в навигаторе вопросы, по которым уже есть результат: пока только текущий
-        T.msg.done = T.msg.done || {}; if (m.phase === 'closed' && m.q) T.msg.done[m.q.id] = true;
         if (m.idx >= 0 && m.phase !== 'idle' && T.follow !== false && T.lastIdx !== m.idx) { T.sel = m.idx; }
         T.lastIdx = m.idx;
         draw();
       },
-      progress: function (p) { if (T.msg) { T.msg.answered = p.answered; T.msg.students = p.students; tick(); } },
+      progress: function (p) { if (T.msg) { T.msg.answered = p.answered; T.msg.students = p.students; T.msg.ids = p.ids || []; tick(); if (repEl) { var x = studentsTable(T.msg); repEl.replaceWith(x); repEl = x; } } },
       open: openDlg
     };
   }

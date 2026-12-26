@@ -232,6 +232,15 @@
     return { points: pts, max: max, full: pts === max, answered: true };
   }
 
+  // баллы за скорость: сразу — 1000, к концу времени — 500; за частично верный ответ — такая же доля.
+  // Без лимита времени до минимума доходит за NO_LIMIT_SEC секунд.
+  var MAX_POINTS = 1000, MIN_POINTS = 500, NO_LIMIT_SEC = 60, MAX_WARN = 3;
+  function speedPoints(q, sc, ms, limitSec) {
+    if (!sc.points) return 0;
+    var part = Math.min(1, Math.max(0, ms) / ((limitSec || NO_LIMIT_SEC) * 1000));
+    return Math.round(sc.points / q.max * (MAX_POINTS - (MAX_POINTS - MIN_POINTS) * part));
+  }
+
   // статистика по ответам (arr — нормализованные ответы тех, кто ответил)
   function stats(q, answers) {
     var n = answers.length, res = { answered: n, full: 0, points: 0 };
@@ -338,5 +347,5 @@
     return { id: q.id, n: q.n, type: q.type, text: q.text, options: q.options, items: q.items, max: q.max };
   }
 
-  return { parseTest: parseTest, mapImages: mapImages, svgUrl: svgUrl, MAX_TEXT: 1200000, scoreAnswer: scoreAnswer, normAnswer: normAnswer, stats: stats, render: render, publicQuestion: publicQuestion, LET: LET };
+  return { parseTest: parseTest, mapImages: mapImages, svgUrl: svgUrl, MAX_TEXT: 1200000, scoreAnswer: scoreAnswer, speedPoints: speedPoints, MAX_POINTS: MAX_POINTS, MAX_WARN: MAX_WARN, normAnswer: normAnswer, stats: stats, render: render, publicQuestion: publicQuestion, LET: LET };
 });

@@ -184,3 +184,9 @@ body.nb {
 .nb .pt > span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .nb .prow { gap:6px; flex-wrap:wrap; }
 .nb .prow .mini { padding:5px 8px; }
+
+/* отсчёт, подиум и разбор — тем же почерком, что и тетрадь */
+.nb .qg-count, .nb .qp-step, .nb .qp-h, .nb .qv-h, .nb .qg-box h2, .nb .q-ready-t { font-family:var(--display); }
+.nb .qv-card { padding-top:20px; border-top:1px solid var(--line); }
+.nb .q-snd { margin-left:auto; } .nb .q-me + .q-snd { margin-left:0; }
+@media (max-width: 560px) { .nb .q-snd, .nb .q-me + .q-snd { margin-left:auto; } .nb .q-me { order:1; } }

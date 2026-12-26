@@ -1012,7 +1012,7 @@
   let quizObj = null;
   function quizUI() {
     return quizObj || (quizObj = LTQuizUI.student({
-      root: $('quizPane'), send: (o) => wsSend(o), myId: () => state.id, onFull: () => LTHoliday.confetti(0.5, 0.6),
+      root: $('quizPane'), active: () => mode === 'quiz' && joined, send: (o) => wsSend(o), myId: () => state.id, onFull: () => LTHoliday.confetti(0.5, 0.6),
       mediaBase: () => '/media/' + state.code + '/'
     }));
   }
@@ -1123,6 +1123,7 @@
         // не затираем то, что ученик успел набрать без связи: такой набор отправляем, иначе берём копию с сервера
         [['in', m.tin], ['out', m.tout]].forEach(([k, v]) => { if (typeof v === 'string') { if (unsent[k] || (!v && xcms[k].getValue())) sendTxt(k); else setTxt(k, v); } });
         setMode(m.mode);
+        if (quizObj) quizObj.sync();
         LTHoliday.set(m.holiday, true); LTHoliday.refresh();
         {
           const lf = readFiles();
@@ -1147,6 +1148,7 @@
         sendOutput();
       } else if (m.type === 'mode') {
         setMode(m.mode);
+        if (quizObj) quizObj.sync();
         LTHoliday.refresh(); // ширина листа изменилась — изменились и поля для снега
       } else if (m.type === 'holiday') {
         LTHoliday.set(m.on, true);

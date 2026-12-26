@@ -17,6 +17,7 @@ const MAX_FILE = 30000;       // максимум символов в одной
 const MODES = ['text', 'python', 'html', 'sql', 'quiz'];
 const MAX_QUIZ_TEXT = Quiz.MAX_TEXT; // максимум символов в тексте теста (вместе с кодом картинок SVG)
 const MAX_QUIZ_SERVER = 20000000; // то же для всех комнат вместе: тесты лежат в памяти
+const QUIZ_COUNT_MS = 3000;     // отсчёт 3-2-1 перед вопросом
 const MAX_QUIZ_Q = 200;         // максимум вопросов
 const MAX_SQL_PART = 600000;    // максимум символов в скрипте одной таблицы
 const MAX_SQL_TOTAL = 2000000;  // максимум символов во всех таблицах комнаты
@@ -276,8 +277,43 @@ function pushBoard(room) {
 // ---------------------------------------------------------------- тест (квиз)
 function newQuiz() {
   return { text: '', questions: [], errors: [], idx: -1, phase: 'idle', openedAt: 0, limitSec: 0, endsAt: 0,
-    blind: false, lb: false, answers: new Map(), results: {}, img: new Map() };
+    blind: false, lb: false, answers: new Map(), results: {}, img: new Map(),
+    startsAt: 0, run: 0, runLimit: 0, proctor: true, warns: new Map() };
 }
+// Запуск вопроса: сначала отсчёт (phase 'ready', текст вопроса ученикам ещё не отправляется), потом 'open'
+function readyQuestion(room, i) {
+  const z = room.quiz, run = ++z.run;
+  z.idx = i; z.phase = 'ready'; z.answers = new Map(); z.endsAt = 0; z.runLimit = z.limitSec;
+  z.startsAt = Date.now() + QUIZ_COUNT_MS;
+  pushQuiz(room);
+  setTimeout(() => {
+    if (room.quiz !== z || z.run !== run || z.phase !== 'ready') return; // отменили или загрузили другой тест
+    delete z.results[z.questions[i].id];
+    z.phase = 'open'; z.openedAt = Date.now();
+    z.endsAt = z.runLimit ? z.openedAt + z.runLimit * 1000 : 0;
+    pushQuiz(room);
+  }, QUIZ_COUNT_MS);
+}
+function cancelReady(z) { if (z.phase === 'ready') { z.run++; z.phase = 'idle'; z.idx = -1; z.startsAt = 0; } }
+// итог для ученика: только заданные вопросы, его ответы и верные ответы
+function quizReview(room, id) {
+  const z = room.quiz;
+  return z.questions.filter((q) => z.results[q.id]).map((q) => {
+    const x = z.results[q.id].per[id];
+    return { q: Quiz.publicQuestion(q), correct: q.correct, explain: q.explain, mine: x && x.answered ? x.ans : null, points: x ? x.points : 0, full: !!(x && x.full) };
+  });
+}
+// статистика по каждому заданному вопросу — для отчёта учителя
+function quizQStats(room) {
+  const z = room.quiz, out = {};
+  for (const [qid, r] of Object.entries(z.results)) {
+    const o = { total: 0, answered: 0, full: 0, ms: 0, points: 0 };
+    for (const x of Object.values(r.per)) { o.total++; o.points += x.points; if (x.answered) { o.answered++; o.ms += x.ms; } if (x.full) o.full++; }
+    out[qid] = o;
+  }
+  return out;
+}
+function pushQuizTeachers(room) { const b = quizBoard(room); for (const t of room.teachers) send(t, quizMsg(room, null, b)); }
 function quizQ(room) { const z = room.quiz; return z.idx >= 0 ? z.questions[z.idx] : null; }
 
 // итог по ученикам: баллы, число полностью верных ответов, суммарное время ответов
@@ -290,7 +326,8 @@ function quizBoard(room) {
       if (!x) continue;
       pts += x.points; if (x.full) ok++; if (x.answered) { ans++; ms += x.ms; }
     }
-    rows.push({ id, name: s.name, points: pts, correct: ok, answered: ans, ms });
+    const warns = z.warns.get(id) || 0, half = z.proctor && warns > Quiz.MAX_WARN; // слишком много выходов из теста — минус половина
+    rows.push({ id, name: s.name, points: half ? Math.round(pts / 2) : pts, correct: ok, answered: ans, ms, warns, half, online: !!s.ws });
   }
   rows.sort((a, b) => b.points - a.points || b.correct - a.correct || a.ms - b.ms || a.name.localeCompare(b.name));
   rows.forEach((r, i) => { r.rank = i > 0 && rows[i - 1].points === r.points && rows[i - 1].correct === r.correct && rows[i - 1].ms === r.ms ? rows[i - 1].rank : i + 1; });
@@ -303,14 +340,15 @@ function quizResultOf(room, q) {
   const arr = [];
   for (const x of Object.values(r.per)) if (x.answered) arr.push(x.ans);
   const st = Quiz.stats(q, arr);
-  return { correct: q.correct, explain: q.explain, stats: st, students: room.students.size, maxPoints: q.max };
+  st.points = Object.values(r.per).reduce((n, x) => n + x.points, 0);
+  return { correct: q.correct, explain: q.explain, stats: st, students: Object.keys(r.per).length, maxPoints: Quiz.MAX_POINTS };
 }
 
 function quizMsg(room, studentId, board) {
   const z = room.quiz, q = quizQ(room), teacher = studentId === null;
   const m = { type: 'quiz', phase: z.phase, idx: z.idx, total: z.questions.length, blind: z.blind, lb: z.lb,
-    limitSec: z.limitSec, endsAt: z.endsAt, now: Date.now(), answered: z.answers.size, students: room.students.size };
-  if (q) {
+    proctor: z.proctor, run: z.run, startsAt: z.startsAt, limitSec: teacher ? z.limitSec : z.runLimit, endsAt: z.endsAt, now: Date.now(), answered: z.answers.size, students: room.students.size };
+  if (q && (teacher || z.phase === 'open' || z.phase === 'closed')) {
     m.q = teacher ? q : Quiz.publicQuestion(q);
     if (z.phase === 'closed') m.result = quizResultOf(room, q);
   }
@@ -320,11 +358,21 @@ function quizMsg(room, studentId, board) {
     if (q && z.phase === 'closed') { const x = (z.results[q.id] || { per: {} }).per[studentId]; if (x) m.score = { points: x.points, max: x.max, full: x.full, answered: x.answered }; }
   }
   const b = board || quizBoard(room);
-  if (teacher) m.board = b;
+  if (teacher) {
+    m.board = b;
+    m.qstats = quizQStats(room);
+    m.ids = [...z.answers.keys()];
+    if (q && z.phase === 'closed' && z.results[q.id]) {
+      m.cur = {};
+      for (const [id, x] of Object.entries(z.results[q.id].per)) m.cur[id] = { points: x.points, full: x.full, answered: x.answered, ms: x.ms };
+    }
+  }
   else {
     const me = b.find((r) => r.id === studentId);
     if (me) m.me = me;
-    m.board = b.slice(0, 10);   // лидерборд у учеников виден всегда
+    // лидерборд у учеников виден всегда; чужие id и предупреждения не отправляем
+    m.board = b.slice(0, 10).map((x) => ({ id: x.id === studentId ? x.id : '', name: x.name, points: x.points, correct: x.correct, answered: x.answered, rank: x.rank }));
+    if (z.phase === 'finished') m.review = quizReview(room, studentId);
   }
   return m;
 }
@@ -344,9 +392,10 @@ function closeQuestion(room) {
   const per = {};
   for (const [id] of room.students) {
     const a = z.answers.get(id);
-    if (!a) { per[id] = { points: 0, max: q.max, full: false, answered: false, ms: 0 }; continue; }
+    if (!a) { per[id] = { points: 0, max: Quiz.MAX_POINTS, full: false, answered: false, ms: 0 }; continue; }
     const sc = Quiz.scoreAnswer(q, a.ans);
-    per[id] = { points: sc.points, max: q.max, full: sc.full, answered: sc.answered, ans: Quiz.normAnswer(q, a.ans), ms: Math.max(0, a.at - z.openedAt) };
+    const ms = Math.max(0, a.at - z.openedAt);
+    per[id] = { points: Quiz.speedPoints(q, sc, ms, z.runLimit), max: Quiz.MAX_POINTS, full: sc.full, answered: sc.answered, ans: Quiz.normAnswer(q, a.ans), ms };
   }
   z.results[q.id] = { per };
   z.phase = 'closed'; z.endsAt = 0; z.lb = false;
@@ -357,6 +406,19 @@ function pushSql(room) {
   const m = { type: 'sql', sql: room.sql };
   toTeachers(room, m);
   for (const st of room.students.values()) if (st.ws) send(st.ws, m);
+}
+
+// В комнате управляет только один учитель (одна вкладка). sid — номер вкладки: она же после обрыва связи входит без вопросов.
+function seatTeacher(room, ws, sid) {
+  for (const old of [...room.teachers]) {
+    if (old === ws) continue;
+    room.teachers.delete(old);
+    old.role = null; old.room = null;
+    send(old, { type: 'teacher_replaced' });
+    old.close();
+  }
+  ws.role = 'teacher'; ws.room = room; ws.sid = String(sid || '').slice(0, 40);
+  room.teachers.add(ws);
 }
 
 function teacherReady(room) {
@@ -419,9 +481,8 @@ wss.on('connection', (ws) => {
         sql: [], // таблицы комнаты: [{id, name, script}] — у каждого ученика из них собирается своя база SQLite
       };
       rooms.set(room.code, room);
-      ws.role = 'teacher';
-      ws.room = room;
-      room.teachers.add(ws);
+      if (ws.room && ws.role === 'teacher') ws.room.teachers.delete(ws);
+      seatTeacher(room, ws, msg.sid);
       send(ws, teacherReady(room));
       return;
     }
@@ -432,9 +493,12 @@ wss.on('connection', (ws) => {
         send(ws, { type: 'error', reason: 'room_not_found' });
         return;
       }
-      ws.role = 'teacher';
-      ws.room = room;
-      room.teachers.add(ws);
+      const sid = String(msg.sid || '').slice(0, 40);
+      if (!msg.take && [...room.teachers].some((t) => t !== ws && t.readyState === 1 && !(sid && t.sid === sid))) {
+        send(ws, { type: 'error', reason: 'teacher_busy' });
+        return;
+      }
+      seatTeacher(room, ws, sid);
       room.touched = Date.now();
       send(ws, teacherReady(room));
       return;
@@ -474,22 +538,29 @@ wss.on('connection', (ws) => {
           return '/quiz-img/' + room.code + '/' + name;
         });
         for (const q of z.questions) Quiz.mapImages(q, (n) => urls[n]);
-        z.limitSec = room.quiz.limitSec; z.blind = false;
+        z.limitSec = room.quiz.limitSec; z.proctor = room.quiz.proctor; z.blind = false;
         room.quiz = z;
         toTeachers(room, quizSetMsg(room));
         pushQuiz(room);
       } else if (msg.type === 'quiz_open') {
         const z = room.quiz, i = Math.round(Number(msg.idx));
-        if (i >= 0 && i < z.questions.length) {
-          const q = z.questions[i];
-          z.idx = i; z.phase = 'open'; z.answers = new Map(); z.openedAt = Date.now(); z.lb = false;
-          delete z.results[q.id];
+        if (i >= 0 && i < z.questions.length && z.phase !== 'finished' && z.phase !== 'open') {
           if (typeof msg.limitSec === 'number') z.limitSec = Math.max(0, Math.min(3600, Math.round(msg.limitSec)));
-          z.endsAt = z.limitSec ? z.openedAt + z.limitSec * 1000 : 0;
-          pushQuiz(room);
+          z.lb = false;
+          readyQuestion(room, i);
         }
       } else if (msg.type === 'quiz_close') {
-        closeQuestion(room);
+        if (room.quiz.phase === 'ready') { cancelReady(room.quiz); pushQuiz(room); } else closeQuestion(room);
+      } else if (msg.type === 'quiz_finish') {
+        const z = room.quiz;
+        cancelReady(z);
+        if (z.phase === 'open') closeQuestion(room);
+        if (Object.keys(z.results).length) { z.phase = 'finished'; z.idx = -1; z.lb = false; }
+        pushQuiz(room);
+      } else if (msg.type === 'quiz_proctor') {
+        room.quiz.proctor = !!msg.on; pushQuiz(room);
+      } else if (msg.type === 'quiz_forgive') {
+        if (room.quiz.warns.delete(String(msg.id))) pushQuiz(room);
       } else if (msg.type === 'quiz_lb') {
         room.quiz.lb = !!msg.show; pushQuiz(room);
       } else if (msg.type === 'quiz_blind') {
@@ -498,6 +569,7 @@ wss.on('connection', (ws) => {
         room.quiz.limitSec = Math.max(0, Math.min(3600, Math.round(Number(msg.sec) || 0)));
       } else if (msg.type === 'quiz_reset') {
         const z = room.quiz;
+        z.run++; z.startsAt = 0; z.warns = new Map();
         z.idx = -1; z.phase = 'idle'; z.answers = new Map(); z.results = {}; z.endsAt = 0; z.lb = false;
         pushQuiz(room);
       } else if (msg.type === 'media_remove') {
@@ -625,8 +697,12 @@ wss.on('connection', (ws) => {
             s.ws.close();
           }
           room.students.delete(msg.id);
+          const z = room.quiz;
+          z.answers.delete(msg.id); z.warns.delete(msg.id);
+          for (const x of Object.values(z.results)) delete x.per[msg.id];
           toTeachers(room, { type: 'student_removed', id: msg.id });
           pushBoard(room);
+          if (z.questions.length) pushQuiz(room);
         }
       }
       return;
@@ -665,6 +741,7 @@ wss.on('connection', (ws) => {
       send(ws, { type: 'student_ready', id, codes: s.codes, files: s.files, outs: s.outs, tin: s.tin || '', tout: s.tout || '', mode: room.mode, locked: room.locked, holiday: room.holiday, hand: !!s.hand, board: boardOf(room), timer: timerMsg(room), task: room.task, sql: room.sql, media: mediaList(room), quiz: quizMsg(room, id) });
       toTeachers(room, { type: 'student', student: publicStudent(id, s) });
       if (s.doneAt) pushBoard(room);
+      if (room.mode === 'quiz') pushQuizTeachers(room);
       return;
     }
 
@@ -675,12 +752,25 @@ wss.on('connection', (ws) => {
 
       if (msg.type === 'quiz_answer') {
         const z = room.quiz, q = quizQ(room);
-        if (q && z.phase === 'open' && msg.qid === q.id) {
+        if (q && z.phase === 'open' && msg.qid === q.id && !(z.endsAt && Date.now() > z.endsAt)) {
           const ans = Quiz.normAnswer(q, msg.ans);
-          if (ans) z.answers.set(ws.studentId, { ans, at: Date.now() }); else z.answers.delete(ws.studentId);
-          for (const t of room.teachers) send(t, { type: 'quiz_progress', answered: z.answers.size, students: room.students.size });
+          const was = z.answers.get(ws.studentId);
+          // повтор того же ответа время не меняет, новый ответ считается по новому времени
+          if (ans) { if (!was || JSON.stringify(was.ans) !== JSON.stringify(ans)) z.answers.set(ws.studentId, { ans, at: Date.now() }); } else z.answers.delete(ws.studentId);
+          for (const t of room.teachers) send(t, { type: 'quiz_progress', answered: z.answers.size, students: room.students.size, ids: [...z.answers.keys()] });
           send(ws, quizMsg(room, ws.studentId));
         }
+        return;
+      }
+
+      if (msg.type === 'quiz_away') {
+        // вышел из полного экрана, переключил вкладку или свернул окно во время вопроса
+        const z = room.quiz, now = Date.now();
+        if (room.mode !== 'quiz' || !z.proctor || (z.phase !== 'open' && z.phase !== 'ready') || now - (s.awayAt || 0) < 1500) return;
+        s.awayAt = now;
+        z.warns.set(ws.studentId, (z.warns.get(ws.studentId) || 0) + 1);
+        send(ws, quizMsg(room, ws.studentId));
+        pushQuizTeachers(room);
         return;
       }
 
@@ -762,6 +852,7 @@ wss.on('connection', (ws) => {
         s.online = false;
         s.ws = null;
         toTeachers(room, { type: 'student', student: publicStudent(ws.studentId, s) });
+        if (room.mode === 'quiz') pushQuizTeachers(room);
       }
     }
   });

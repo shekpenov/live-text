@@ -379,6 +379,11 @@
   <div id="startErr" style="color:#d93b3b;margin-top:12px;font-size:14px"></div>
 </div>
 
+<div id="busy" class="busy hidden" role="alertdialog" aria-labelledby="busyT">
+  <div class="busybox"><h2 id="busyT"></h2><p id="busyC"></p>
+  <button class="tb ok" id="busyTake">Управлять отсюда</button> <button class="tb" id="busyNew">Создать новую комнату</button></div>
+</div>
+
 <div id="app" class="hidden">
   <header>
     <div class="chipbox" id="codeBox" title="Нажмите, чтобы скопировать код">
@@ -840,16 +845,33 @@
 
   function wsUrl() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host; }
 
+  // в комнате один учитель: номер вкладки нужен, чтобы после обрыва связи она вошла снова без вопросов
+  let takeRoom = false;
+  function tabId() {
+    try { let v = sessionStorage.getItem('lt_tab'); if (!v) sessionStorage.setItem('lt_tab', v = Math.random().toString(36).slice(2) + Date.now().toString(36)); return v; } catch (e) { return ''; }
+  }
+  function showBusy(replaced) {
+    intentionalClose = true; try { ws.close(); } catch (e) { /* уже закрыт */ } intentionalClose = false; ws.onclose = null;
+    $('busyT').textContent = replaced ? LTT('Комната открыта в другом окне') : LTT('В комнате уже есть учитель');
+    $('busyC').textContent = LTT('Комната ') + room.code + '. ' + LTT('Управлять ею можно только из одного окна.');
+    $('busy').classList.remove('hidden'); $('busyTake').focus();
+  }
+  $('busyTake').onclick = () => { $('busy').classList.add('hidden'); takeRoom = true; connect(false); };
+  $('busyNew').onclick = () => { $('busy').classList.add('hidden'); localStorage.removeItem('lt_teacher'); room = null; connect(true); };
+
   function connect(create) {
     if (ws) { try { ws.onclose = null; ws.onmessage = null; ws.close(); } catch (e) { /* уже закрыт */ } }
     ws = new WebSocket(wsUrl());
     ws.onopen = () => {
-      if (create || !room) ws.send(JSON.stringify({ type: 'teacher_create', holiday: LTHoliday.pref() }));
-      else ws.send(JSON.stringify({ type: 'teacher_join', code: room.code, key: room.key }));
+      if (create || !room) ws.send(JSON.stringify({ type: 'teacher_create', sid: tabId(), holiday: LTHoliday.pref() }));
+      else ws.send(JSON.stringify({ type: 'teacher_join', code: room.code, key: room.key, sid: tabId(), take: takeRoom }));
     };
     ws.onmessage = (e) => {
       const m = JSON.parse(e.data);
+      if (m.type === 'teacher_replaced') { showBusy(true); return; }
+      if (m.type === 'error' && m.reason === 'teacher_busy') { showBusy(false); return; }
       if (m.type === 'teacher_ready') {
+        takeRoom = false;
         room = { code: m.code, key: m.key };
         localStorage.setItem('lt_teacher', JSON.stringify(room));
         locked = m.locked;
